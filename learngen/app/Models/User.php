@@ -19,7 +19,7 @@ class User extends Authenticatable
      * @var list<string>
      */
     protected $fillable = [
-        'username',
+        'name',
         'email',
         'password',
     ];
@@ -30,10 +30,12 @@ class User extends Authenticatable
      * @var list<string>
      */
     protected $hidden = [
-        'password',
-        'remember_token',
+        'password_hased'
     ];
 
+    protected $casts =[
+        'password_hashed' => 'hashed'
+    ]
     /**
      * Get the attributes that should be cast.
      *
