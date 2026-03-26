@@ -1,23 +1,26 @@
-import { Link } from '@inertiajs/react';
+import {Head, usePage} from '@/inertiajs/react';
+import { useState } from 'react';
+import Authenticated from '@/Components/AuthenticatedLayout';
+import {SearchIcon, BellIcon} from 'lucide-react';
+import DashboardNav from '@/Components/AuthenticatedLayout';
 
-export default function NavLink({
-    active = false,
-    className = '',
-    children,
-    ...props
-}) {
+export default function NavLinks ({title='Dashboard', children}) {
+    const {auth} = usePage().props;
+    const user = auth?.user;
+    const [search, setSearch] = useState('');
+
     return (
-        <Link
-            {...props}
-            className={
-                'inline-flex items-center border-b-2 px-1 pt-1 text-sm font-medium leading-5 transition duration-150 ease-in-out focus:outline-none ' +
-                (active
-                    ? 'border-indigo-400 text-gray-900 focus:border-indigo-700'
-                    : 'border-transparent text-gray-500 hover:border-gray-300 hover:text-gray-700 focus:border-gray-300 focus:text-gray-700') +
-                className
-            }
-        >
-            {children}
-        </Link>
-    );
+        <>
+            <Head title={`${title} — LearnGen`}/>
+
+            <div className="min-h-screen bg-[#0F0820]" STYLE={{fontFamily: 'var(--font-sans'}}>
+                <DashboardNav />
+                <div className="sticky top-0 z-30 flex h-[68px] flex-shrink-0 items-center justify-between border-b border-border-default bg-[0F0820]/90 px-8 backdrop-blur-xl">
+                    <div className="relative w-72">
+                        <SearchIcon className="absolute left-3.5 top-1/2"></SearchIcon>
+                    </div>
+                </div>
+            </div>
+        </>
+    )
 }

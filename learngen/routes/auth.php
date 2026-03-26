@@ -1,8 +1,6 @@
 <?php
 
 use App\Models\User;
-use Illuminate\Auth\Events\Registered;
-use Illuminate\Foundation\Auth\EmailVerificationRequest;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
 use Illuminate\Support\Facades\Auth;
@@ -33,11 +31,7 @@ Route::middleware('guest')->group(function () {
 
 		$request->session()->regenerate();
 
-		if (! $request->user()->hasVerifiedEmail()) {
-			return redirect()->route('verification.notice');
-		}
-
-		return redirect()->intended('/');
+		return redirect()->intended(route('dashboard'));
 	})->middleware('throttle:login')->name('login.store');
 
 	Route::get('/register', fn () => Inertia::render('Auth/Register'))->name('register');
@@ -58,38 +52,14 @@ Route::middleware('guest')->group(function () {
 			'password' => $data['password'],
 		]);
 
-		event(new Registered($user));
-
 		Auth::login($user);
 		$request->session()->regenerate();
 
-		return redirect()->route('verification.notice');
+		return redirect()->route('dashboard');
 	})->middleware('throttle:register')->name('register.store');
 });
 
 Route::middleware('auth')->group(function () {
-	Route::get('/verify-email', function () {
-		return Inertia::render('Auth/VerifyEmail', [
-			'status' => session('status'),
-		]);
-	})->name('verification.notice');
-
-	Route::get('/verify-email/{id}/{hash}', function (EmailVerificationRequest $request) {
-		$request->fulfill();
-
-		return redirect('/');
-	})->middleware(['signed', 'throttle:verification'])->name('verification.verify');
-
-	Route::post('/email/verification-notification', function (Request $request) {
-		if ($request->user()->hasVerifiedEmail()) {
-			return redirect('/');
-		}
-
-		$request->user()->sendEmailVerificationNotification();
-
-		return back()->with('status', 'verification-link-sent');
-	})->middleware('throttle:verification')->name('verification.send');
-
 	Route::post('/logout', function (Request $request) {
 		Auth::logout();
 
