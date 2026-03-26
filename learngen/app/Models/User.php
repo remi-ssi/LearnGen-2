@@ -2,16 +2,19 @@
 
 namespace App\Models;
 
-// use Illuminate\Contracts\Auth\MustVerifyEmail;
+use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Database\Factories\UserFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
+use Illuminate\Support\Facades\Schema;
 
-class User extends Authenticatable
+class User extends Authenticatable implements MustVerifyEmail
 {
     /** @use HasFactory<UserFactory> */
     use HasFactory, Notifiable;
+
+    protected static ?bool $hasLegacyNameColumn = null;
 
     /**
      * The attributes that are mass assignable.
@@ -19,7 +22,9 @@ class User extends Authenticatable
      * @var list<string>
      */
     protected $fillable = [
-        'name',
+        'first_name',
+        'last_name',
+        'middle_name',
         'email',
         'password',
     ];
@@ -30,12 +35,10 @@ class User extends Authenticatable
      * @var list<string>
      */
     protected $hidden = [
-        'password_hased'
+        'password',
+        'remember_token',
     ];
 
-    protected $casts =[
-        'password_hashed' => 'hashed'
-    ]
     /**
      * Get the attributes that should be cast.
      *
@@ -47,5 +50,25 @@ class User extends Authenticatable
             'email_verified_at' => 'datetime',
             'password' => 'hashed',
         ];
+    }
+
+    protected static function booted(): void
+    {
+        static::creating(function (self $user): void {
+            $hasLegacyNameColumn = self::$hasLegacyNameColumn
+                ??= Schema::hasColumn($user->getTable(), 'name');
+
+            if (! $hasLegacyNameColumn || ! empty($user->name)) {
+                return;
+            }
+
+            $fullName = trim(implode(' ', array_filter([
+                $user->first_name,
+                $user->middle_name,
+                $user->last_name,
+            ])));
+
+            $user->name = $fullName !== '' ? $fullName : 'User';
+        });
     }
 }

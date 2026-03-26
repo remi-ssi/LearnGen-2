@@ -2,6 +2,9 @@
 
 namespace App\Providers;
 
+use Illuminate\Cache\RateLimiting\Limit;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\Vite;
 use Illuminate\Support\ServiceProvider;
 
@@ -20,10 +23,12 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
+        $this->configureRateLimiting();
+
         Vite::prefetch(concurrency: 3);
     }
 
-    protected function configureRateLimiting()
+    protected function configureRateLimiting(): void
     {
         RateLimiter::for('api', function (Request $request){
             return Limit::perMinute(60)->by($request->user()?->id ?: $request->ip());
@@ -32,17 +37,17 @@ class AppServiceProvider extends ServiceProvider
         RateLimiter::for('login', function(Request $request){
             $email = $request->input('email') ?: 'unknown';
             return [
-                RateLimiter::perMinute(10)->by($request->ip()),
-                RateLimiter::perMinute(5)->by('login-email:' . $email),
+                Limit::perMinute(10)->by($request->ip()),
+                Limit::perMinute(5)->by('login-email:' . strtolower((string) $email)),
             ];
         });
 
         RateLimiter::for('register', function(Request $request){
-            return Limit::perMInute(5)->by($request ->ip());
+            return Limit::perMinute(5)->by($request->ip());
         });
 
         RateLimiter::for('verification', function(Request $request){
-            return Limit::perMinute(3)->by($request->user()?->id);
+            return Limit::perMinute(6)->by((string) ($request->user()?->id ?: $request->ip()));
         });
     }
 }
