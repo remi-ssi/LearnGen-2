@@ -48,7 +48,7 @@ function ProfileItem() {
 
                 <div className="flex-1 min-w-0">
                     <div className="font-medium text-text-primary truncate">
-                        {auth?.user?.name || 'User'}
+                        {auth?.user?.name || [auth?.user?.first_name, auth?.user?.last_name].filter(Boolean).join(' ') || 'User'}
                     </div>
                     <div className="text-xs text-text-muted truncate">
                         {auth?.user?.email}
