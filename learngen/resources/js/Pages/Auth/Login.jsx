@@ -32,61 +32,37 @@ export default function Login({ status, canResetPassword }) {
             {/* Mobile logo */}
             <Link href="/" className="mb-10 inline-flex items-center gap-2 no-underline md:hidden">
               <CubeLogoSmall size={22} />
-              <span className="font-display text-lg font-bold tracking-tight text-text-primary">
-                Learn<span className="text-accent">Gen</span>
-              </span>
+              <span className="font-display text-lg font-bold tracking-tight text-text-primary">Learn<span className="text-accent">Gen</span></span>
             </Link>
 
-            <p className="mb-3 text-[11px] uppercase tracking-[3px] text-accent">
-              Welcome back
+            <p className="mb-3 text-[11px] uppercase tracking-[3px] text-accent">Welcome back</p>
+
+            <h1 className="font-display mb-2 text-4xl leading-tight tracking-[-1.5px] text-text-primary">Sign in</h1>
+
+            <p className="mb-9 text-sm text-text-muted">Don't have an account?{' '}<Link href={route('register')} className="text-accent hover:underline">Register now</Link>
             </p>
 
-            <h1 className="font-display mb-2 text-4xl leading-tight tracking-[-1.5px] text-text-primary">
-              Sign in
-            </h1>
-
-            <p className="mb-9 text-sm text-text-muted">
-              Don't have an account?{' '}
-              <Link href={route('register')} className="text-accent hover:underline">
-                Register now
-              </Link>
-            </p>
+            <a
+              href={route('auth.google.redirect')}
+              className="mb-6 flex w-full items-center justify-center gap-3 rounded-xl border border-slate-300 bg-white px-4 py-[13px] text-sm font-medium text-slate-700 transition hover:bg-slate-50"
+            >
+              <svg aria-hidden="true" viewBox="0 0 24 24" className="h-5 w-5">
+                <path fill="#EA4335" d="M12 10.2v3.9h5.5c-.2 1.3-1.5 3.9-5.5 3.9-3.3 0-6-2.7-6-6s2.7-6 6-6c1.9 0 3.2.8 4 1.5l2.7-2.6C17 3.3 14.7 2.4 12 2.4 6.7 2.4 2.4 6.7 2.4 12s4.3 9.6 9.6 9.6c5.5 0 9.1-3.8 9.1-9.2 0-.6-.1-1-.1-1.2H12Z" />
+              </svg>
+              Continue with Google
+            </a>
 
             {status && (
-              <div className="mb-6 rounded-xl border border-accent/30 bg-accent/10 px-4 py-3 text-sm text-text-secondary">
-                {status}
-              </div>
+              <div className="mb-6 rounded-xl border border-accent/30 bg-accent/10 px-4 py-3 text-sm text-text-secondary">{status}</div>
             )}
 
             <form onSubmit={submit} className="flex flex-col gap-5">
-              <InputField
-                label="Email"
-                id="email"
-                type="email"
-                value={data.email}
-                onChange={(e) => setData('email', e.target.value)}
-                placeholder="Enter your email"
-                autoComplete="username"
-                error={errors.email}
-              />
+              <InputField label="Email" id="email" type="email" value={data.email} onChange={(e) => setData('email', e.target.value)} placeholder="Enter your email" autoComplete="username" error={errors.email}/>
 
-              <InputField
-                label="Password"
-                id="password"
-                type="password"
-                value={data.password}
-                onChange={(e) => setData('password', e.target.value)}
-                placeholder="Enter your password"
-                autoComplete="current-password"
-                error={errors.password}
-                rightLabel={
-                  canResetPassword && (
-                    <Link
-                      href={route('password.request')}
-                      className="text-xs text-accent hover:underline"
-                    >
-                      Forgot password?
-                    </Link>
+              <InputField label="Password" id="password" type="password" value={data.password} onChange={(e) => setData('password', e.target.value)}
+                  placeholder="Enter your password" autoComplete="current-password" error={errors.password}
+                  rightLabel={ canResetPassword && (
+                    <Link href={route('password.request')} className="text-xs text-accent hover:underline">Forgot password?</Link>
                   )
                 }
               />
