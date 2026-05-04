@@ -22,7 +22,7 @@ export default function AuthBrandingPanel({
 
       {/* Glow orb */}
       <div
-        className="absolute h-[400px] w-[400px] rounded-full pointer-events-none"
+        className="absolute h-[600px] w-[600px] rounded-full pointer-events-none"
         style={{
           background: 'radial-gradient(circle, rgba(155,111,212,0.18) 0%, transparent 70%)',
         }}
@@ -30,7 +30,7 @@ export default function AuthBrandingPanel({
 
       <div className="relative z-10 max-w-sm w-full text-center">
         {/* Logo */}
-        <Link href="/" className="mb-12 inline-flex items-center gap-2.5 no-underline">
+        <Link href={route('home', undefined, false)} className="mb-12 inline-flex items-center gap-2.5 no-underline">
           <CubeLogoSmall size={32} />
           <span className="font-display text-2xl font-bold tracking-tight text-text-primary">
             Learn<span className="text-accent">Gen</span>

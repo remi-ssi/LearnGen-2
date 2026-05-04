@@ -30,7 +30,7 @@ export default function Login({ status, canResetPassword }) {
         <div className="flex flex-col items-center justify-center px-8 py-16 md:px-16">
           <div className="w-full max-w-sm">
             {/* Mobile logo */}
-            <Link href="/" className="mb-10 inline-flex items-center gap-2 no-underline md:hidden">
+            <Link href={route('home', undefined, false)} className="mb-10 inline-flex items-center gap-2 no-underline md:hidden">
               <CubeLogoSmall size={22} />
               <span className="font-display text-lg font-bold tracking-tight text-text-primary">Learn<span className="text-accent">Gen</span></span>
             </Link>

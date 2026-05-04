@@ -1,4 +1,4 @@
-export default function CubeLogo({ size = 360, showRings = true, showTagline = false }) {
+export default function CubeLogo({ size = 600, showRings = true, showTagline = false }) {
     const cx = size / 2;
     const cy = size / 2;
     const scale = size / 360;

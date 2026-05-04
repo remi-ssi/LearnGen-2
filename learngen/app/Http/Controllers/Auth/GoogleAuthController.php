@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Auth;
 
 use App\Http\Controllers\Controller;
 use App\Models\User;
+use App\Services\JwtService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -58,6 +59,11 @@ class GoogleAuthController extends Controller
 
         Auth::login($user, true);
         $request->session()->regenerate();
+
+        // store only the expiry time for session timing
+        $jwtTtl = (int) config('jwt.ttl', 3600);
+        $jwtData = app(JwtService::class)->generateFor($user, $jwtTtl);
+        $request->session()->put('jwt.expires_at', $jwtData['expires_at']);
 
         return redirect()->intended(route('dashboard', absolute: false));
     }

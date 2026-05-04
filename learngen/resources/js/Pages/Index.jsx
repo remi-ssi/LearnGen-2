@@ -68,7 +68,7 @@ export default function Welcome() {
 
       {/* ── NAV ── */}
       <nav className="fixed inset-x-0 top-0 z-50 flex h-[64px] md:h-[68px] items-center justify-between border-b border-border-default bg-dark/88 px-6 sm:px-8 md:px-12 lg:px-[var(--page-x)] backdrop-blur-xl">
-        <a href="/" className="flex items-center gap-2.5 no-underline">
+        <a href={route('home', undefined, false)} className="flex items-center gap-2.5 no-underline">
           <CubeLogoSmall size={24} />
           <span className="font-display text-lg md:text-xl font-bold tracking-tight text-text-primary">
             Learn<span className="text-accent">Gen</span>
@@ -89,10 +89,10 @@ export default function Welcome() {
         </ul>
 
         <div className="hidden md:flex items-center gap-3.5">
-          <a href="/login" className="text-xs text-text-muted hover:text-text-primary">
+          <a href={route('login', undefined, false)} className="text-xs text-text-muted hover:text-text-primary">
             Log in
           </a>
-          <a href="/register" className="btn-nav">
+          <a href={route('register', undefined, false)} className="btn-nav">
             Get started
           </a>
         </div>
@@ -117,7 +117,7 @@ export default function Welcome() {
           </p>
 
           <div className="flex flex-wrap items-center gap-4">
-            <a href="/login" className="btn-primary">
+            <a href={route('login', undefined, false)} className="btn-primary">
               Generate my session
             </a>
             <a href="#how-it-works" className="btn-ghost inline-flex items-center gap-2">
@@ -177,7 +177,7 @@ export default function Welcome() {
               Drop in any lecture file, tell us your schedule...
             </p>
           </div>
-          <a href="/login" className="btn-primary w-full md:w-auto text-center px-8 py-4">
+          <a href={route('login', undefined, false)} className="btn-primary w-full md:w-auto text-center px-8 py-4">
             Generate my session
           </a>
         </div>
