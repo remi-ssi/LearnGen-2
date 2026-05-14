@@ -156,7 +156,7 @@ export default function Welcome() {
               bordered
               number="02"
               badge="Concept-based"
-              title="Feynman Technique"
+              title="Leitner System"
               description="AI extracts the core concepts..."
             />
           </div>

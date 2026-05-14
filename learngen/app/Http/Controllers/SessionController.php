@@ -21,7 +21,7 @@ class SessionController extends Controller
                 'title' => 'required|string|max:255',
                 'availableTime' => 'required|integer|min:10',
                 'difficulty' => 'required|in:easy,medium,hard',
-                'technique' => 'required|in:pomodoro,feynman',
+                'technique' => 'required|in:pomodoro,leitner',
                 'file' => 'required|file|max:10240|mimes:pdf,docx,txt',
             ]);
         } catch (ValidationException $e) {

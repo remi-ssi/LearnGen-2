@@ -1,5 +1,5 @@
 import AuthenticatedLayout from '@/Components/AuthenticatedLayout';
-import { Head } from '@inertiajs/react';
+import { Head, Link } from '@inertiajs/react';
 import { Plus, Filter, ArrowUpDown, Upload, X } from 'lucide-react';
 import { useState, useCallback } from 'react';
 import Modal from '@/Components/Modal';
@@ -21,6 +21,7 @@ export default function Sessions() {
     const [isLoading, setIsLoading] = useState(false);
     const [progressMessage, setProgressMessage] = useState('');
     const [extractedText, setExtractedText] = useState('');
+    const [generatedPrompt, setGeneratedPrompt] = useState('');
 
     // Reset entire form
     const resetForm = useCallback(() => {
@@ -36,6 +37,7 @@ export default function Sessions() {
         setErrors({});
         setProgressMessage('');
         setExtractedText('');
+        setGeneratedPrompt('');
     }, []);
 
     const openModal = () => setShowModal(true);
@@ -113,6 +115,7 @@ export default function Sessions() {
         setIsLoading(true);
         setProgressMessage('Starting upload...');
         setExtractedText('');
+        setGeneratedPrompt('');
 
         const form = new FormData();
         form.append('title', formData.title);
@@ -137,6 +140,27 @@ export default function Sessions() {
                 setProgressMessage('Text extracted successfully.');
                 const returnedText = response?.data?.data?.extractedText ?? '';
                 setExtractedText(returnedText);
+
+                return window.axios.post('/prompt/generate', {
+                    title: formData.title,
+                    availableTime: formData.availabletime,
+                    difficulty: formData.difficulty,
+                    technique: formData.technique,
+                    extractedText: returnedText,
+                }, {
+                    headers: {
+                        'Accept': 'application/json',
+                    },
+                });
+            })
+            .then((promptResponse) => {
+                if (!promptResponse) {
+                    return;
+                }
+
+                const promptText = promptResponse?.data?.data?.prompt ?? '';
+                setGeneratedPrompt(promptText);
+                setProgressMessage('Study session generated successfully.');
             })
             .catch((error) => {
                 const serverErrors = error?.response?.data?.errors;
@@ -170,14 +194,28 @@ export default function Sessions() {
                             </p>
                         </div>
 
+                        <div className="flex items-center gap-2">
+                            <Link
+                                href={route('sessions.pomodoro')}
+                                className="rounded-xl border border-brand-pale/60 bg-white px-4 py-2 text-sm font-medium text-brand-mid transition-all hover:border-brand-accent/40 hover:text-brand-accent"
+                            >
+                                Pomodoro
+                            </Link>
+                            <Link
+                                href={route('sessions.leitner')}
+                                className="rounded-xl border border-brand-pale/60 bg-white px-4 py-2 text-sm font-medium text-brand-mid transition-all hover:border-brand-accent/40 hover:text-brand-accent"
+                            >
+                                Leitner
+                            </Link>
+                        </div>
+
                         <button
                             onClick={openModal}
                             className="flex items-center gap-2 bg-overlay hover:bg-brand-overlay text-white
                                 px-5 py-2.5 rounded-xl font-medium text-sm transition-all active:scale-95 shadow-sm
                                 shadow-brand-mid/20 hover:shadow-brand-overlay/30"
                         >
-                            <Plus className="h-4 w-4" />
-                            Generate Session
+                            <Plus className="h-4 w-4" /> Generate Session
                         </button>
                     </div>
                 </div>
@@ -190,9 +228,7 @@ export default function Sessions() {
                                 type="text"
                                 placeholder="Quick search…"
                                 className="w-full h-[42px] bg-white border border-brand-pale/50 rounded-xl px-4 text-sm
-                                    text-brand-mid placeholder:text-brand-accent/30
-                                    focus:outline-none focus:border-brand-accent/50 focus:ring-2 focus:ring-brand-pale/40
-                                    transition-all shadow-sm"
+                                    text-brand-mid placeholder:text-brand-accent/30 focus:outline-none focus:border-brand-accent/50 focus:ring-2 focus:ring-brand-pale/40 transition-all shadow-sm"
                             />
                         </div>
 
@@ -358,7 +394,7 @@ export default function Sessions() {
                                         text-sm focus:outline-none focus:border-[#432866] focus:ring-1 focus:ring-brand-pale/20 transition-all"
                                 >
                                     <option value="pomodoro">Pomodoro Technique</option>
-                                    <option value="feynman">Feynman Technique</option>
+                                    <option value="leitner">Leitner System</option>
                                 </select>
                             </div>
 
@@ -423,6 +459,15 @@ export default function Sessions() {
                                 </div>
                             )}
 
+                            {generatedPrompt && (
+                                <div className="rounded-xl border border-brand-pale/60 bg-[#faf7ff] p-4">
+                                    <p className="text-xs font-normal uppercase tracking-widest text-[#5a3585] mb-2">Generated Study Session</p>
+                                    <p className="text-sm text-[#5a3585] max-h-56 overflow-y-auto whitespace-pre-wrap">
+                                        {generatedPrompt}
+                                    </p>
+                                </div>
+                            )}
+
                             {/* Submit Buttons */}
                             <div className="flex justify-end gap-3 pt-4">
                                 <button
@@ -433,6 +478,7 @@ export default function Sessions() {
                                     Cancel
                                 </button>
 
+                                
                                 <button
                                     type="submit"
                                     disabled={isLoading}

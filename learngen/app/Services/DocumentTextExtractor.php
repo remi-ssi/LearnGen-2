@@ -61,7 +61,6 @@ class DocumentTextExtractor
         $text = trim($text);
 
         return $text;
-
     }
 
 

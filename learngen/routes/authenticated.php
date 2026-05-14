@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\PromptController;
 use App\Http\Controllers\SessionController;
 use Illuminate\Support\Facades\Route;
 use Inertia\Inertia;
@@ -18,8 +19,19 @@ Route::middleware(['auth', 'verified', 'check.jwt.expiry'])->group(function () {
         return Inertia::render('Sessions');
     })->name('sessions');
 
+    Route::get('/sessions/pomodoro', function () {
+        return Inertia::render('PomodoroSession');
+    })->name('sessions.pomodoro');
+
+    Route::get('/sessions/leitner', function () {
+        return Inertia::render('LeitnerSession');
+    })->name('sessions.leitner');
+
     Route::post('/session/generate', [SessionController::class, 'generate'])
         ->name('session.generate');
+
+    Route::post('/prompt/generate', [PromptController::class, 'generate'])
+        ->name('prompt.generate');
 
     Route::get('/settings', function () {
         return Inertia::render('Dashboard');
