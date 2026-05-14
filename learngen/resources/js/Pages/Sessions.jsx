@@ -1,14 +1,11 @@
 import AuthenticatedLayout from '@/Components/AuthenticatedLayout';
 import { Head } from '@inertiajs/react';
 import { Plus, Filter, ArrowUpDown, Upload, X } from 'lucide-react';
-import { useState } from 'react';
+import { useState, useCallback } from 'react';
 import Modal from '@/Components/Modal';
 
 export default function Sessions() {
     const [showModal, setShowModal] = useState(false);
-    const openModal = () => setShowModal(true);
-    const closeModal = () => setShowModal(false);
-    const [activeTab, setActiveTab] = useState('all');
 
     const [formData, setFormData] = useState({
         title: '',
@@ -20,6 +17,33 @@ export default function Sessions() {
 
     const [fileName, setFileName] = useState('');
     const [fileError, setFileError] = useState('');
+    const [errors, setErrors] = useState({});
+    const [isLoading, setIsLoading] = useState(false);
+    const [progressMessage, setProgressMessage] = useState('');
+    const [extractedText, setExtractedText] = useState('');
+
+    // Reset entire form
+    const resetForm = useCallback(() => {
+        setFormData({
+            title: '',
+            availabletime: '',
+            difficulty: 'medium',
+            technique: 'pomodoro',
+            file: null,
+        });
+        setFileName('');
+        setFileError('');
+        setErrors({});
+        setProgressMessage('');
+        setExtractedText('');
+    }, []);
+
+    const openModal = () => setShowModal(true);
+
+    const closeModal = () => {
+        resetForm();
+        setShowModal(false);
+    };
 
     const handleInputChange = (e) => {
         const { name, value } = e.target;
@@ -29,6 +53,7 @@ export default function Sessions() {
     const handleFileChange = (e) => {
         const file = e.target.files[0];
         setFileError('');
+
         if (!file) return;
 
         const allowedTypes = [
@@ -51,15 +76,20 @@ export default function Sessions() {
         setFileName(file.name);
     };
 
-    const [errors, setErrors] = useState({});
-    const [isLoading, setIsLoading] = useState(false);
-    const [progressMessage, setProgressMessage] = useState('');
-    const [extractedText, setExtractedText] = useState('');
+    const removeFile = () => {
+        setFormData(prev => ({ ...prev, file: null }));
+        setFileName('');
+        setFileError('');
+
+        // Reset file input
+        const fileInput = document.getElementById('file-upload');
+        if (fileInput) fileInput.value = '';
+    };
 
     const handleSubmit = (e) => {
         e.preventDefault();
 
-        // client-side validation
+        // Client-side validation
         const nextErrors = {};
         if (!formData.title || formData.title.trim() === '') {
             nextErrors.title = 'Please enter a session title.';
@@ -76,7 +106,7 @@ export default function Sessions() {
 
         if (Object.keys(nextErrors).length > 0) {
             setErrors(nextErrors);
-            return; // do not proceed
+            return;
         }
 
         setErrors({});
@@ -122,15 +152,12 @@ export default function Sessions() {
             });
     };
 
-    const tabs = ['all', 'completed', 'paused'];
-
     return (
         <AuthenticatedLayout>
             <Head title="Sessions" />
 
             <div className="min-h-screen bg-[#f8f4ff]">
 
-                {/* ── Sticky top bar ── */}
                 <div className="sticky top-0 z-10 bg-[#f8f4ff]/80 backdrop-blur-md border-b border-brand-pale/40 px-8 py-4">
                     <div className="max-w-screen-xl mx-auto flex items-center justify-between">
                         <div className="fade-up">
@@ -156,11 +183,8 @@ export default function Sessions() {
                 </div>
 
                 <div className="max-w-screen-xl mx-auto px-8 py-8 space-y-6">
-
-                    {/* ── Search + Filter row ── */}
+                    {/* search + filter row */}
                     <div className="flex flex-col sm:flex-row gap-3 fade-up delay-100">
-
-                        {/* Search */}
                         <div className="flex-1 relative">
                             <input
                                 type="text"
@@ -172,7 +196,6 @@ export default function Sessions() {
                             />
                         </div>
 
-                        {/* Filter */}
                         <div className="flex items-center gap-2 bg-white border border-brand-pale/50 rounded-xl px-4 shadow-sm h-[42px]">
                             <Filter className="h-4 w-4 text-brand-accent flex-shrink-0" />
                             <span className="text-xs text-brand-accent/60 whitespace-nowrap">Filter:</span>
@@ -183,7 +206,6 @@ export default function Sessions() {
                             </select>
                         </div>
 
-                        {/* Sort */}
                         <div className="flex items-center gap-2 bg-white border border-brand-pale/50 rounded-xl px-4 shadow-sm h-[42px]">
                             <ArrowUpDown className="h-4 w-4 text-brand-accent flex-shrink-0" />
                             <span className="text-xs text-brand-accent/60 whitespace-nowrap">Sort:</span>
@@ -195,67 +217,51 @@ export default function Sessions() {
                         </div>
                     </div>
 
-                    {/* ── Tabs ── */}
+                    {/* Tabs */}
                     <div className="flex gap-1 border-b border-brand-pale/40 fade-up delay-100">
-                        {tabs.map((tab) => (
+                        {['all', 'completed', 'paused'].map((tab) => (
                             <button
                                 key={tab}
-                                onClick={() => setActiveTab(tab)}
                                 className={`px-5 py-3 text-sm font-medium capitalize transition-all border-b-2 -mb-px
-                                    ${activeTab === tab
-                                        ? 'border-brand-accent text-brand-accent'
-                                        : 'border-transparent text-brand-accent/40 hover:text-brand-accent/70'
-                                    }`}
+                                    ${'border-transparent text-brand-accent/40 hover:text-brand-accent/70'}`}
                             >
                                 {tab}
                             </button>
                         ))}
                     </div>
 
-                    {/* ── Empty State ── */}
+                    {/* Empty State */}
                     <div className="flex flex-col items-center justify-center py-24 text-center fade-up delay-200">
-                        <div className="w-20 h-20 rounded-2xl bg-brand-pale/30 border border-brand-pale/50
-                            flex items-center justify-center mb-6 shadow-sm">
+                        <div className="w-20 h-20 rounded-2xl bg-brand-pale/30 border border-brand-pale/50 flex items-center justify-center mb-6 shadow-sm">
                             <span className="text-4xl">📚</span>
                         </div>
-
-                        <h3 className="font-display text-2xl font-semibold text-brand-mid mb-2">
-                            No sessions yet
-                        </h3>
-                        <p className="text-sm text-brand-accent/50 max-w-sm mb-8">
-                            Start a session to view its report. Your learning history will appear here.
-                        </p>
-
+                        <h3 className="font-display text-2xl font-semibold text-brand-mid mb-2">No sessions yet</h3>
+                        <p className="text-sm text-brand-accent/50 max-w-sm mb-8">Start a session to view its report. Your learning history will appear here.</p>
                         <button
                             onClick={openModal}
-                            className="flex items-center gap-2 bg-overlay hover:bg-brand-overlay text-white
-                                px-6 py-3 rounded-xl font-medium text-sm transition-all active:scale-95
-                                shadow-sm shadow-brand-mid/20"
+                            className="flex items-center gap-2 bg-overlay hover:bg-brand-overlay text-white px-6 py-3 rounded-xl font-medium text-sm transition-all active:scale-95 shadow-sm shadow-brand-mid/20"
                         >
-                            <Plus className="h-4 w-4" />
-                            Generate Your First Session
+                            <Plus className="h-4 w-4" />Generate Your First Session
                         </button>
                     </div>
-
                 </div>
             </div>
 
-            {/* ── FAB ── */}
+            {/* FAB */}
             <button
                 onClick={openModal}
-                className="fixed bottom-6 right-6 flex h-12 w-12 items-center justify-center rounded-full
-                    bg-brand-accent text-white shadow-lg shadow-brand-accent/30
+                className="fixed bottom-6 right-6 flex h-12 w-12 items-center justify-center rounded-full bg-brand-accent text-white shadow-lg shadow-brand-accent/30
                     hover:-translate-y-1 hover:shadow-brand-accent/40 hover:shadow-xl transition-all duration-200"
             >
                 <Plus className="h-5 w-5" />
             </button>
 
-            {/* ── Modal ── */}
+            {/* Modal */}
             <Modal show={showModal} onClose={closeModal} maxWidth="lg">
                 <div className="p-6 max-h-[85vh] overflow-y-auto">
                     <div className="max-w-xl mx-auto">
 
-                        {/* Modal header */}
+                        {/* Header */}
                         <div className="flex items-center justify-between mb-6">
                             <div>
                                 <h2 className="font-display text-2xl font-semibold text-secondary">
@@ -285,14 +291,10 @@ export default function Sessions() {
                                     value={formData.title}
                                     onChange={handleInputChange}
                                     placeholder="e.g. Data Analytics Chapter 3"
-                                    className="w-full px-4 py-2.5 bg-white border border-brand-pale/60 text-[#5a3585] rounded-xl
-                                        placeholder:text-brand-accent/30 text-sm
-                                        focus:outline-none focus:border-[#432866] focus:ring-1 focus:ring-brand-pale/20 transition-all"
-                                    required
+                                    className="w-full px-4 py-2.5 bg-white border border-brand-pale/60 text-[#5a3585] rounded-xl placeholder:text-brand-accent/30 text-sm
+                                        focus:outline-none focus:border-[#432866] focus:ring-1 focus:ring-brand-pale/20 transition-all" required
                                 />
-                                {errors.title && (
-                                    <p className="mt-2 text-xs text-red-500">{errors.title}</p>
-                                )}
+                                {errors.title && <p className="mt-2 text-xs text-red-500">{errors.title}</p>}
                             </div>
 
                             {/* Available Time */}
@@ -308,13 +310,10 @@ export default function Sessions() {
                                     placeholder="60"
                                     min="10"
                                     className="w-full px-4 py-2.5 bg-white border border-brand-pale/60 text-[#5a3585] rounded-xl
-                                        placeholder:text-brand-accent/30 text-sm
-                                        focus:outline-none focus:border-[#432866] focus:ring-1 focus:ring-brand-pale/20 transition-all"
+                                        placeholder:text-brand-accent/30 text-sm focus:outline-none focus:border-[#432866] focus:ring-1 focus:ring-brand-pale/20 transition-all"
                                     required
                                 />
-                                {errors.availabletime && (
-                                    <p className="mt-2 text-xs text-red-500">{errors.availabletime}</p>
-                                )}
+                                {errors.availabletime && <p className="mt-2 text-xs text-red-500">{errors.availabletime}</p>}
                             </div>
 
                             {/* Difficulty */}
@@ -326,8 +325,7 @@ export default function Sessions() {
                                     {['easy', 'medium', 'hard'].map((level) => (
                                         <label
                                             key={level}
-                                            className={`flex items-center justify-center py-2.5 rounded-xl border cursor-pointer
-                                                text-sm font-medium transition-all capitalize
+                                            className={`flex items-center justify-center py-2.5 rounded-xl border cursor-pointer text-sm font-medium transition-all capitalize
                                                 ${formData.difficulty === level
                                                     ? 'border-[#9B6FD4] bg-[#E0C8FF]/60 text-[#5a3585]'
                                                     : 'border-brand-pale/50 text-[#9B6FD4] hover:border-brand-accent/40 hover:text-brand-accent/70'
@@ -347,7 +345,7 @@ export default function Sessions() {
                                 </div>
                             </div>
 
-                            {/* Technique */}
+                            {/* Study Technique */}
                             <div>
                                 <label className="block text-xs font-normal uppercase tracking-widest text-[#5a3585] mb-2">
                                     Study Technique
@@ -369,10 +367,9 @@ export default function Sessions() {
                                 <label className="block text-xs font-normal uppercase tracking-widest text-[#5a3585] mb-2">
                                     Upload Material
                                 </label>
-                                <div className="border-2 border-dashed border-brand-pale/60 rounded-xl p-6 text-center
-                                    hover:border-brand-accent/50 hover:bg-brand-pale/10 transition-all group">
-                                    <Upload className="h-7 w-7 text-brand-accent/40 group-hover:text-brand-accent mx-auto mb-2 transition-colors" />
-                                    <p className="text-sm text-[#9B6FD4] mb-3">PDF, DOCX, or TXT — max 10MB</p>
+                                <div className="border-2 border-dashed border-brand-pale/60 rounded-xl p-6 text-center hover:border-brand-accent/50 hover:bg-brand-pale/10 transition-all group">
+                                    <Upload className="h-7 w-7 text-brand-accent/40 mx-auto mb-2" />
+                                    <p className="text-sm text-[#9B6FD4] mb-4">PDF, DOCX, or TXT — max 10MB</p>
 
                                     <input
                                         type="file"
@@ -380,74 +377,83 @@ export default function Sessions() {
                                         onChange={handleFileChange}
                                         className="hidden"
                                         id="file-upload"
+                                        disabled={!!formData.file}
                                     />
-                                    <label
-                                        htmlFor="file-upload"
-                                        className="inline-block px-4 py-2 bg-violet-100 text-[#432866]
-                                            text-xs font-medium rounded-xl cursor-pointer transition-all"
-                                    >
-                                        Choose File
-                                    </label>
+
+                                    {!formData.file && (
+                                        <label
+                                            htmlFor="file-upload"
+                                            className="inline-block px-5 py-2.5 bg-violet-100 hover:bg-violet-200 text-[#432866] 
+                                                text-sm font-medium rounded-xl cursor-pointer transition-all"
+                                        >Choose File</label>
+                                    )}
 
                                     {fileName && (
-                                        <p className="mt-3 text-xs text-green-600 font-medium">✓ {fileName}</p>
+                                        <div className="mt-4 flex items-center justify-between bg-white border border-brand-pale/60 rounded-xl px-4 py-3">
+                                            <p className="text-sm font-medium text-[#5a3585] truncate pr-4">
+                                                ✓ {fileName}
+                                            </p>
+                                            <button
+                                                type="button"
+                                                onClick={removeFile}
+                                                className="text-red-500 hover:bg-red-50 p-1 rounded-lg transition-colors"
+                                            >
+                                                <X className="h-5 w-5" />
+                                            </button>
+                                        </div>
                                     )}
-                                    {fileError && (
-                                        <p className="mt-3 text-xs text-red-500">{fileError}</p>
-                                    )}
-                                    {errors.file && (
-                                        <p className="mt-3 text-xs text-red-500">{errors.file}</p>
-                                    )}
+
+                                    {fileError && <p className="mt-3 text-xs text-red-500">{fileError}</p>}
+                                    {errors.file && <p className="mt-3 text-xs text-red-500">{errors.file}</p>}
                                 </div>
                             </div>
 
-                            {/* Actions */}
+                            {/* Errors & Extracted Text Preview */}
                             {errors.general && (
                                 <p className="text-sm text-red-500">{errors.general}</p>
                             )}
 
+                            {/*extracted text*/}
                             {extractedText && (
                                 <div className="rounded-xl border border-brand-pale/60 bg-white p-4">
-                                    <p className="text-xs font-normal uppercase tracking-widest text-[#5a3585] mb-2">
-                                        Extracted Text
-                                    </p>
+                                    <p className="text-xs font-normal uppercase tracking-widest text-[#5a3585] mb-2">Extracted Text</p>
                                     <p className="text-sm text-[#5a3585] max-h-40 overflow-y-auto whitespace-pre-wrap">
                                         {extractedText}
                                     </p>
                                 </div>
                             )}
 
-                            <div className="flex justify-end gap-3 pt-2">
+                            {/* Submit Buttons */}
+                            <div className="flex justify-end gap-3 pt-4">
                                 <button
                                     type="button"
                                     onClick={closeModal}
-                                    className="px-5 py-2.5 text-sm text-gray-500 transition-colors hover:bg-red-100 hover:text-red-500 rounded-xl transition-all"
+                                    className="px-5 py-2.5 text-sm text-gray-500 hover:bg-red-100 hover:text-red-500 rounded-xl transition-all"
                                 >
                                     Cancel
                                 </button>
-                                <div className="flex items-center gap-3">
-                                    <button
-                                        type="submit"
-                                        disabled={isLoading}
-                                        className={`px-6 py-2.5 text-white text-sm font-medium rounded-xl transition-all shadow-sm ${isLoading ? 'bg-gray-400 cursor-not-allowed' : 'bg-overlay hover:bg-brand-overlay'}`}
-                                    >
-                                        {isLoading ? (
-                                            <span className="flex items-center gap-2">
-                                                <svg className="w-4 h-4 animate-spin" viewBox="0 0 24 24">
-                                                    <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" fill="none"></circle>
-                                                    <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v4a4 4 0 00-4 4H4z"></path>
-                                                </svg>
-                                                Processing...
-                                            </span>
-                                        ) : 'Generate'}
-                                    </button>
 
-                                    {isLoading && (
-                                        <p className="text-sm text-brand-accent/80">{progressMessage}</p>
-                                    )}
-                                </div>
+                                <button
+                                    type="submit"
+                                    disabled={isLoading}
+                                    className={`px-6 py-2.5 text-white text-sm font-medium rounded-xl transition-all shadow-sm 
+                                        ${isLoading ? 'bg-gray-400 cursor-not-allowed' : 'bg-overlay hover:bg-brand-overlay'}`}
+                                >
+                                    {isLoading ? (
+                                        <span className="flex items-center gap-2">
+                                            <svg className="w-4 h-4 animate-spin" viewBox="0 0 24 24">
+                                                <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" fill="none" />
+                                                <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v4a4 4 0 00-4 4H4z" />
+                                            </svg>
+                                            Processing...
+                                        </span>
+                                    ) : 'Generate Session'}
+                                </button>
                             </div>
 
+                            {isLoading && (
+                                <p className="text-center text-sm text-brand-accent/80 mt-2">{progressMessage}</p>
+                            )}
                         </form>
                     </div>
                 </div>
