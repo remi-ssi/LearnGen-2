@@ -58,7 +58,7 @@ function DesktopNav({ isActive }) {
                         href={href}
                         className={`flex items-center gap-2 rounded-xl px-4 py-2 text-sm font-medium transition-all
                             ${isActive(href)
-                                ? 'bg-violet-100 text-[#5a3585]'
+                                ? 'bg-hover text-[#5a3585]'
                                 : 'text-gray-500 hover:bg-gray-100 hover:text-gray-800'
                             }`}
                     >
