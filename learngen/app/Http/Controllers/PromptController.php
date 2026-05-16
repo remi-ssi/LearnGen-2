@@ -31,11 +31,13 @@ class PromptController extends Controller
 
         try {
             $result = $this->geminiService->generateStudySession($validated);
+            $session = $this->geminiService->normalizeStudySession($validated, $result['text']);
 
             return response()->json([
                 'message' => 'Study session generated successfully.',
                 'data' => [
                     'prompt' => $result['text'],
+                    'session' => $session,
                     'raw' => $result['raw'],
                 ],
             ]);

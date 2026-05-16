@@ -2,16 +2,19 @@
 namespace App\Http\Controllers;
 
 use App\Services\DocumentTextExtractor;
+use App\Services\GeminiService;
 use Illuminate\Http\Request;
 use Illuminate\Validation\ValidationException;
 
 class SessionController extends Controller
 {
     protected DocumentTextExtractor $extractor;
+    protected GeminiService $geminiService;
 
-    public function __construct(DocumentTextExtractor $extractor)
+    public function __construct(DocumentTextExtractor $extractor, GeminiService $geminiService)
     {
         $this->extractor = $extractor;
+        $this->geminiService = $geminiService;
     }
 
     public function generate(Request $request)
@@ -33,15 +36,33 @@ class SessionController extends Controller
 
         try {
             $extractedText = $this->extractor->extract($request->file('file'));
+            $session = null;
+            $promptText = null;
+
+            if ($validated['technique'] === 'pomodoro') {
+                $result = $this->geminiService->generateStudySession([
+                    ...$validated,
+                    'extractedText' => $extractedText,
+                ]);
+
+                $promptText = $result['text'];
+                $session = $this->geminiService->normalizeStudySession([
+                    ...$validated,
+                    'extractedText' => $extractedText,
+                ], $result['text']);
+            }
 
             return response()->json([
-                'message' => 'Text extracted successfully.',
+                'message' => $session ? 'Study session generated successfully.' : 'Text extracted successfully.',
                 'data' => [
                     'title' => $validated['title'],
                     'availableTime' => $validated['availableTime'],
                     'difficulty' => $validated['difficulty'],
                     'technique' => $validated['technique'],
                     'extractedText' => $extractedText,
+                    'prompt' => $promptText,
+                    'session' => $session,
+                    'raw' => $session ? $result['raw'] : null,
                 ],
             ]);
         } catch (\Throwable $e) {
