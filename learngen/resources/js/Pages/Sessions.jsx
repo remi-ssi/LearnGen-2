@@ -4,6 +4,8 @@ import { Plus, Filter, ArrowUpDown, Upload, X } from 'lucide-react';
 import { useState, useCallback } from 'react';
 import Modal from '@/Components/Modal';
 
+const GENERATED_POMODORO_SESSION_KEY = 'learngen.generatedPomodoroSession';
+
 export default function Sessions() {
     const [showModal, setShowModal] = useState(false);
 
@@ -12,6 +14,7 @@ export default function Sessions() {
         availabletime: '',
         difficulty: 'medium',
         technique: 'pomodoro',
+        cardCount: 20,
         file: null,
     });
 
@@ -30,6 +33,7 @@ export default function Sessions() {
             availabletime: '',
             difficulty: 'medium',
             technique: 'pomodoro',
+            cardCount: 20,
             file: null,
         });
         setFileName('');
@@ -50,6 +54,10 @@ export default function Sessions() {
     const handleInputChange = (e) => {
         const { name, value } = e.target;
         setFormData(prev => ({ ...prev, [name]: value }));
+    };
+
+    const handleCardCountChange = (value) => {
+        setFormData(prev => ({ ...prev, cardCount: Number(value) }));
     };
 
     const handleFileChange = (e) => {
@@ -102,6 +110,13 @@ export default function Sessions() {
             nextErrors.availabletime = 'Please enter available time (minimum 10 minutes).';
         }
 
+        if (formData.technique === 'leitner') {
+            const count = Number(formData.cardCount);
+            if (!formData.cardCount || Number.isNaN(count) || count < 1 || count > 70) {
+                nextErrors.cardCount = 'Please select between 1 and 70 cards.';
+            }
+        }
+
         if (fileError) {
             nextErrors.file = fileError;
         }
@@ -122,6 +137,9 @@ export default function Sessions() {
         form.append('availableTime', formData.availabletime);
         form.append('difficulty', formData.difficulty);
         form.append('technique', formData.technique);
+        if (formData.technique === 'leitner') {
+            form.append('cardCount', formData.cardCount);
+        }
         if (formData.file) form.append('file', formData.file);
 
         window.axios.post('/session/generate', form, {
@@ -137,30 +155,22 @@ export default function Sessions() {
             },
         })
             .then((response) => {
-                setProgressMessage('Text extracted successfully.');
-                const returnedText = response?.data?.data?.extractedText ?? '';
-                setExtractedText(returnedText);
+                const responseData = response?.data?.data ?? {};
+                const returnedText = responseData?.extractedText ?? '';
+                const sessionData = responseData?.session ?? null;
 
-                return window.axios.post('/prompt/generate', {
-                    title: formData.title,
-                    availableTime: formData.availabletime,
-                    difficulty: formData.difficulty,
-                    technique: formData.technique,
-                    extractedText: returnedText,
-                }, {
-                    headers: {
-                        'Accept': 'application/json',
-                    },
-                });
-            })
-            .then((promptResponse) => {
-                if (!promptResponse) {
-                    return;
+                setProgressMessage(sessionData ? 'Study session generated successfully.' : 'Text extracted successfully.');
+                setExtractedText(returnedText);
+                setGeneratedPrompt(responseData?.prompt ?? '');
+
+                if (formData.technique === 'pomodoro' && sessionData?.sessions?.length) {
+                    window.sessionStorage.setItem(GENERATED_POMODORO_SESSION_KEY, JSON.stringify(sessionData));
+                    window.location.assign(route('sessions.pomodoro'));
                 }
 
-                const promptText = promptResponse?.data?.data?.prompt ?? '';
-                setGeneratedPrompt(promptText);
-                setProgressMessage('Study session generated successfully.');
+                if (formData.technique === 'leitner' && sessionData) {
+                    window.location.assign(route('sessions.leitner'));
+                }
             })
             .catch((error) => {
                 const serverErrors = error?.response?.data?.errors;
@@ -175,6 +185,9 @@ export default function Sessions() {
                 setIsLoading(false);
             });
     };
+
+    // Preset card count options for quick selection
+    const cardPresets = [10, 20, 30, 40, 50, 60, 70];
 
     return (
         <AuthenticatedLayout>
@@ -397,6 +410,59 @@ export default function Sessions() {
                                     <option value="leitner">Leitner System</option>
                                 </select>
                             </div>
+
+                            {/* Leitner Card Count — only shown when technique is leitner */}
+                            {formData.technique === 'leitner' && (
+                                <div className="rounded-xl border border-[#E0C8FF] bg-[#faf7ff] p-4 space-y-3">
+                                    <div className="flex items-center justify-between">
+                                        <label className="block text-xs font-normal uppercase tracking-widest text-[#5a3585]">
+                                            Number of Cards
+                                        </label>
+                                        <span className="text-sm font-semibold text-[#432866] bg-[#E0C8FF]/70 px-3 py-0.5 rounded-lg">
+                                            {formData.cardCount} / 70
+                                        </span>
+                                    </div>
+
+                                    {/* Slider */}
+                                    <div className="relative">
+                                        <input
+                                            type="range"
+                                            min="1"
+                                            max="70"
+                                            value={formData.cardCount}
+                                            onChange={(e) => handleCardCountChange(e.target.value)}
+                                            className="w-full h-2 rounded-full appearance-none cursor-pointer"
+                                            style={{
+                                                background: `linear-gradient(to right, #9B6FD4 0%, #9B6FD4 ${(formData.cardCount / 70) * 100}%, #E0C8FF ${(formData.cardCount / 70) * 100}%, #E0C8FF 100%)`,
+                                            }}
+                                        />
+                                    </div>
+
+                                    {/* Quick preset buttons */}
+                                    <div className="flex gap-1.5 flex-wrap">
+                                        {cardPresets.map((preset) => (
+                                            <button
+                                                key={preset}
+                                                type="button"
+                                                onClick={() => handleCardCountChange(preset)}
+                                                className={`px-3 py-1 rounded-lg text-xs font-medium transition-all
+                                                    ${formData.cardCount === preset
+                                                        ? 'bg-[#9B6FD4] text-white shadow-sm'
+                                                        : 'bg-[#E0C8FF]/50 text-[#5a3585] hover:bg-[#E0C8FF]'
+                                                    }`}
+                                            >
+                                                {preset}
+                                            </button>
+                                        ))}
+                                    </div>
+
+                                    <p className="text-[11px] text-[#9B6FD4]/70">
+                                        Cards will be distributed across 3 Leitner boxes. Maximum is 70 cards.
+                                    </p>
+
+                                    {errors.cardCount && <p className="text-xs text-red-500">{errors.cardCount}</p>}
+                                </div>
+                            )}
 
                             {/* File Upload */}
                             <div>
