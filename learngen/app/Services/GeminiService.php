@@ -94,6 +94,7 @@ class GeminiService
         $availableTime = $input['availableTime'] ?? '';
         $difficulty = $input['difficulty'] ?? 'medium';
         $technique = $input['technique'] ?? 'pomodoro';
+                $cardCount = max(1, (int) ($input['cardCount'] ?? 10));
         $extractedText = trim((string) ($input['extractedText'] ?? ''));
 
         if ($technique === 'leitner') {
@@ -105,6 +106,7 @@ Create a Leitner flashcard study session as strict JSON only.
 Session title: {$title}
 Available time: {$availableTime} minutes
 Difficulty: {$difficulty}
+Number of cards: {$cardCount}
 
 Source material:
 {$extractedText}
@@ -117,11 +119,11 @@ Return JSON in this shape:
   "overview": string,
   "focusAreas": [string],
   "cards": [
-    {"question": string, "answer": string, "box": 1}
+        {"id": number, "question": string, "answer": string, "box": 1}
   ]
 }
 
-Use 6 to 12 flashcards, keep answers concise, and return JSON only.
+Use exactly {$cardCount} flashcards, keep answers concise, start every card in box 1, and return JSON only.
 PROMPT;
         }
 
@@ -145,12 +147,36 @@ Return JSON in this shape:
   "difficulty": string,
   "overview": string,
   "focusAreas": [string],
-  "sessions": [
-    {"id": 1, "topic": string, "shortDesc": string, "goal": string, "duration": number}
+  "totalDuration": number,
+  "phases": [
+    {
+      "id": 1,
+      "type": "task",
+      "title": string,
+      "shortDesc": string,
+      "goal": string,
+      "duration": number,
+      "contentBlocks": [
+        {"heading": string, "summary": string, "bullets": [string]}
+      ]
+    },
+    {
+      "id": 2,
+      "type": "break",
+      "title": string,
+      "shortDesc": string,
+      "goal": string,
+      "duration": number
+    }
   ]
 }
 
-Create 2 to 5 Pomodoro blocks that fit within the available time, keep the topics tightly scoped, and return JSON only.
+Split the full source material into 2 to 5 task phases that collectively cover all of the content within the available time.
+Add a short break phase after each task phase except, when needed to fit the time, you may end on a task phase.
+Make each task phase tightly scoped, ordered, and easy to study.
+For every task phase, include 2 to 4 contentBlocks that reorganize the extracted text into headings, summaries, and bullets.
+The phases must flow in sequence so the template can automatically advance from task to break to the next task.
+Keep the total planned time at or under the available time and return JSON only.
 PROMPT;
     }
 
@@ -159,20 +185,111 @@ PROMPT;
         $structured = $this->parseStructuredResponse($text);
 
         if (is_array($structured)) {
-            return $structured;
+            return $this->normalizeStructuredSession($input, $structured);
         }
-
-        $technique = $input['technique'] ?? 'pomodoro';
-        $sessionKey = $technique === 'leitner' ? 'cards' : 'sessions';
 
         return [
             'title' => $input['title'] ?? 'Untitled session',
-            'technique' => $technique,
+            'technique' => $input['technique'] ?? 'pomodoro',
             'difficulty' => $input['difficulty'] ?? 'medium',
             'overview' => $text,
             'focusAreas' => [],
-            $sessionKey => [],
+            'totalDuration' => (int) ($input['availableTime'] ?? 0),
+            'phases' => [],
         ];
+    }
+
+    protected function normalizeStructuredSession(array $input, array $structured): array
+    {
+        $technique = $structured['technique'] ?? ($input['technique'] ?? 'pomodoro');
+
+        if ($technique === 'leitner') {
+            $cards = [];
+            $sourceCards = is_array($structured['cards'] ?? null) ? $structured['cards'] : [];
+            $targetCount = max(1, (int) ($input['cardCount'] ?? (count($sourceCards) ?: 10)));
+
+            foreach ($sourceCards as $index => $card) {
+                $cards[] = [
+                    'id' => (int) ($card['id'] ?? $index + 1),
+                    'question' => (string) ($card['question'] ?? 'Card ' . ($index + 1)),
+                    'answer' => (string) ($card['answer'] ?? ''),
+                    'box' => (int) ($card['box'] ?? 1),
+                ];
+            }
+
+            if (count($cards) > $targetCount) {
+                $cards = array_slice($cards, 0, $targetCount);
+            }
+
+            return [
+                'title' => $structured['title'] ?? ($input['title'] ?? 'Untitled session'),
+                'technique' => 'leitner',
+                'difficulty' => $structured['difficulty'] ?? ($input['difficulty'] ?? 'medium'),
+                'overview' => $structured['overview'] ?? '',
+                'focusAreas' => array_values(array_filter((array) ($structured['focusAreas'] ?? []))),
+                'cardCount' => count($cards),
+                'cards' => $cards,
+            ];
+        }
+
+        $phases = $this->normalizePomodoroPhases($structured['phases'] ?? $structured['sessions'] ?? []);
+
+        return [
+            'title' => $structured['title'] ?? ($input['title'] ?? 'Untitled session'),
+            'technique' => 'pomodoro',
+            'difficulty' => $structured['difficulty'] ?? ($input['difficulty'] ?? 'medium'),
+            'overview' => $structured['overview'] ?? '',
+            'focusAreas' => array_values(array_filter((array) ($structured['focusAreas'] ?? []))),
+            'totalDuration' => (int) ($structured['totalDuration'] ?? ($input['availableTime'] ?? 0)),
+            'phases' => $phases,
+            'sessions' => $phases,
+        ];
+    }
+
+    protected function normalizePomodoroPhases(array $phases): array
+    {
+        $normalizedPhases = [];
+
+        foreach (array_values($phases) as $index => $phase) {
+            $type = strtolower((string) ($phase['type'] ?? 'task'));
+
+            $normalizedPhases[] = [
+                'id' => (int) ($phase['id'] ?? $index + 1),
+                'type' => in_array($type, ['task', 'break'], true) ? $type : 'task',
+                'title' => (string) ($phase['title'] ?? ('Phase ' . ($index + 1))),
+                'shortDesc' => (string) ($phase['shortDesc'] ?? ''),
+                'goal' => (string) ($phase['goal'] ?? ''),
+                'duration' => max(1, (int) ($phase['duration'] ?? 25)),
+                'contentBlocks' => $this->normalizeContentBlocks($phase['contentBlocks'] ?? []),
+            ];
+        }
+
+        return $normalizedPhases;
+    }
+
+    protected function normalizeContentBlocks(array $blocks): array
+    {
+        $normalizedBlocks = [];
+
+        foreach (array_values($blocks) as $index => $block) {
+            $bullets = [];
+
+            foreach ((array) ($block['bullets'] ?? []) as $bullet) {
+                $bulletText = trim((string) $bullet);
+
+                if ($bulletText !== '') {
+                    $bullets[] = $bulletText;
+                }
+            }
+
+            $normalizedBlocks[] = [
+                'heading' => (string) ($block['heading'] ?? ('Section ' . ($index + 1))),
+                'summary' => (string) ($block['summary'] ?? ''),
+                'bullets' => $bullets,
+            ];
+        }
+
+        return $normalizedBlocks;
     }
 
     protected function parseStructuredResponse(string $text): ?array

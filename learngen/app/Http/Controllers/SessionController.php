@@ -25,6 +25,7 @@ class SessionController extends Controller
                 'availableTime' => 'required|integer|min:10',
                 'difficulty' => 'required|in:easy,medium,hard',
                 'technique' => 'required|in:pomodoro,leitner',
+                'cardCount' => 'required_if:technique,leitner|integer|min:1|max:70',
                 'file' => 'required|file|max:10240|mimes:pdf,docx,txt',
             ]);
         } catch (ValidationException $e) {
@@ -39,7 +40,7 @@ class SessionController extends Controller
             $session = null;
             $promptText = null;
 
-            if ($validated['technique'] === 'pomodoro') {
+            if (in_array($validated['technique'], ['pomodoro', 'leitner'], true)) {
                 $result = $this->geminiService->generateStudySession([
                     ...$validated,
                     'extractedText' => $extractedText,
@@ -67,9 +68,9 @@ class SessionController extends Controller
             ]);
         } catch (\Throwable $e) {
             return response()->json([
-                'message' => 'Failed to extract text from the uploaded file.',
+                'message' => 'Failed to generate the study session.',
                 'errors' => [
-                    'file' => [$e->getMessage()],
+                    'general' => [$e->getMessage()],
                 ],
             ], 422);
         }

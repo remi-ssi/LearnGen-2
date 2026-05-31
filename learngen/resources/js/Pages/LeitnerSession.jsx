@@ -1,83 +1,202 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import AuthenticatedLayout from '@/Components/AuthenticatedLayout';
 import { Head, Link } from '@inertiajs/react';
 
+const GENERATED_LEITNER_SESSION_KEY = 'learngen.generatedLeitnerSession';
+
 const BOXES = [
-    { id: 1, label: 'Box 1', name: 'New Cards',    count: 12, color: 'bg-[#fff0ee]', badgeBg: 'bg-[#ffd9d4]', badgeText: 'text-[#e05c4a]' },
-    { id: 2, label: 'Box 2', name: 'Learning',     count: 8,  color: 'bg-[#fff5ec]', badgeBg: 'bg-[#fde8cf]', badgeText: 'text-[#d97c2a]' },
-    { id: 3, label: 'Box 3', name: 'Reinforcing',  count: 5,  color: 'bg-[#fdfadc]', badgeBg: 'bg-[#faefc0]', badgeText: 'text-[#b8930a]' },
-    { id: 4, label: 'Box 4', name: 'Learned',      count: 2,  color: 'bg-[#edfff4]', badgeBg: 'bg-[#c0f0d4]', badgeText: 'text-[#2a9c5e]' },
+    { id: 1, label: 'Box 1', name: 'New Cards', interval: 1, color: 'bg-[#fff0ee]', badgeBg: 'bg-[#ffd9d4]', badgeText: 'text-[#e05c4a]' },
+    { id: 2, label: 'Box 2', name: 'Learning', interval: 2, color: 'bg-[#fff5ec]', badgeBg: 'bg-[#fde8cf]', badgeText: 'text-[#d97c2a]' },
+    { id: 3, label: 'Box 3', name: 'Reinforcing', interval: 4, color: 'bg-[#fdfadc]', badgeBg: 'bg-[#faefc0]', badgeText: 'text-[#b8930a]' },
+    { id: 4, label: 'Box 4', name: 'Learned', interval: 8, color: 'bg-[#edfff4]', badgeBg: 'bg-[#c0f0d4]', badgeText: 'text-[#2a9c5e]' },
 ];
 
-const CARDS = [
-    {
-        id: 1,
-        question: 'What is software architecture?',
-        answer: 'Software architecture is a fundamental set of decisions about the organization of a software system...',
-        box: 1,
-    },
-    {
-        id: 2,
-        question: 'What are quality attributes?',
-        answer: 'Quality attributes (non-functional requirements) are measurable properties of a system...',
-        box: 1,
-    },
-    // add more cards as needed
-];
+const BOX_INTERVALS = BOXES.reduce((accumulator, box) => {
+    accumulator[box.id] = box.interval;
+    return accumulator;
+}, {});
+
+const DEFAULT_SESSION = {
+    title: 'Leitner Session',
+    technique: 'leitner',
+    difficulty: 'medium',
+    overview: 'Review flashcards according to their box interval and move them based on how well you understood each card.',
+    focusAreas: ['Recall', 'Retention', 'Box progression'],
+    cards: [
+        {
+            id: 1,
+            question: 'What is active recall?',
+            answer: 'Active recall is the practice of retrieving information from memory without looking at the answer first.',
+            box: 1,
+            nextReviewTurn: 0,
+        },
+        {
+            id: 2,
+            question: 'What does the Leitner system do?',
+            answer: 'It spaces review based on performance so stronger cards are shown less often and weaker cards come back sooner.',
+            box: 1,
+            nextReviewTurn: 0,
+        },
+    ],
+};
+
+function clampBox(box) {
+    return Math.min(4, Math.max(1, Number(box) || 1));
+}
+
+function normalizeCards(cards) {
+    if (!Array.isArray(cards) || cards.length === 0) {
+        return DEFAULT_SESSION.cards;
+    }
+
+    return cards.map((card, index) => {
+        const box = clampBox(card?.box);
+
+        return {
+            id: Number(card?.id) || index + 1,
+            question: String(card?.question ?? `Card ${index + 1}`),
+            answer: String(card?.answer ?? ''),
+            box,
+            nextReviewTurn: Number.isFinite(Number(card?.nextReviewTurn)) ? Number(card.nextReviewTurn) : 0,
+        };
+    });
+}
+
+function normalizeSession(plan) {
+    const cards = normalizeCards(plan?.cards);
+
+    return {
+        title: String(plan?.title ?? DEFAULT_SESSION.title),
+        technique: String(plan?.technique ?? 'leitner'),
+        difficulty: String(plan?.difficulty ?? DEFAULT_SESSION.difficulty),
+        overview: String(plan?.overview ?? DEFAULT_SESSION.overview),
+        focusAreas: Array.isArray(plan?.focusAreas) ? plan.focusAreas.map(String) : [],
+        cardCount: Number(plan?.cardCount) || cards.length,
+        cards,
+    };
+}
+
+function loadSessionPlan() {
+    if (typeof window === 'undefined') {
+        return DEFAULT_SESSION;
+    }
+
+    const storedPlan = window.sessionStorage.getItem(GENERATED_LEITNER_SESSION_KEY);
+
+    if (!storedPlan) {
+        return DEFAULT_SESSION;
+    }
+
+    try {
+        return normalizeSession(JSON.parse(storedPlan));
+    } catch {
+        return DEFAULT_SESSION;
+    }
+}
+
+function getBoxSummary(cards) {
+    return BOXES.map((box) => ({
+        ...box,
+        count: cards.filter((card) => card.box === box.id).length,
+    }));
+}
+
+function getCurrentCard(cards, reviewTurn) {
+    return [...cards]
+        .filter((card) => card.nextReviewTurn <= reviewTurn)
+        .sort((left, right) => {
+            if (left.nextReviewTurn !== right.nextReviewTurn) {
+                return left.nextReviewTurn - right.nextReviewTurn;
+            }
+
+            if (left.box !== right.box) {
+                return left.box - right.box;
+            }
+
+            return left.id - right.id;
+        })[0] ?? null;
+}
+
+function getNextReviewTurn(cards, reviewTurn) {
+    const upcomingTurns = cards
+        .map((card) => card.nextReviewTurn)
+        .filter((turn) => turn > reviewTurn);
+
+    if (upcomingTurns.length === 0) {
+        return reviewTurn;
+    }
+
+    return Math.min(...upcomingTurns);
+}
 
 export default function LeitnerSession() {
-    const [cardIndex, setCardIndex] = useState(0);
     const [revealed, setRevealed] = useState(false);
-    const [boxes, setBoxes] = useState(BOXES);
-    const [cards, setCards] = useState(CARDS);
+    const [reviewTurn, setReviewTurn] = useState(0);
+    const [sessionPlan] = useState(loadSessionPlan);
+    const [cards, setCards] = useState(sessionPlan.cards);
     const [showHow, setShowHow] = useState(false);
 
-    const currentCard = cards[cardIndex];
-    const totalCards = cards.filter((c) => c.box === 1).length; // Box 1 = active queue
+    const currentCard = getCurrentCard(cards, reviewTurn);
+    const boxes = getBoxSummary(cards);
+    const totalCards = cards.length;
 
     const totalMastered = boxes.find((b) => b.id === 4)?.count ?? 0;
-    const totalCards27 = boxes.reduce((acc, b) => acc + b.count, 0);
-    const progressPct = Math.round((totalMastered / totalCards27) * 100);
+    const dueCount = cards.filter((card) => card.nextReviewTurn <= reviewTurn).length;
+    const progressPct = totalCards > 0 ? Math.round((totalMastered / totalCards) * 100) : 0;
+
+    useEffect(() => {
+        if (!currentCard && cards.length > 0) {
+            setReviewTurn(getNextReviewTurn(cards, reviewTurn));
+            setRevealed(false);
+        }
+    }, [cards, currentCard, reviewTurn]);
 
     const handleAnswer = (result) => {
-        // result: 'again' | 'hard' | 'easy'
-        setCards((prev) =>
-            prev.map((c, i) => {
-                if (i !== cardIndex) return c;
-                const nextBox =
-                    result === 'easy' ? Math.min(c.box + 1, 4) :
-                    result === 'hard' ? c.box :
-                    Math.max(c.box - 1, 1);
-                return { ...c, box: nextBox };
-            })
-        );
+        if (!currentCard) {
+            return;
+        }
+
+        setCards((previousCards) => previousCards.map((card) => {
+            if (card.id !== currentCard.id) {
+                return card;
+            }
+
+            const nextBox =
+                result === 'easy' ? Math.min(card.box + 1, 4) :
+                result === 'hard' ? card.box :
+                1;
+
+            return {
+                ...card,
+                box: nextBox,
+                nextReviewTurn: reviewTurn + BOX_INTERVALS[nextBox],
+            };
+        }));
+
         setRevealed(false);
-        setCardIndex((prev) => (prev + 1) % cards.length);
+        setReviewTurn((turn) => turn + 1);
     };
 
     return (
         <AuthenticatedLayout>
-            <Head title="Leitner Session" />
+            <Head title={sessionPlan.title} />
 
             <div className="min-h-screen bg-[#f3eeff] px-8 py-10">
                 <div className="mx-auto max-w-screen-xl">
 
-                    {/* ── Header ── */}
                     <div className="mb-8 flex flex-wrap items-end justify-between gap-6">
-                        {/* Left: title block */}
                         <div>
                             <p className="flex items-center gap-2 text-sm text-gray-400">
                                 <span>•</span> Study Technique
                             </p>
                             <h1 className="mt-1 text-4xl font-extrabold tracking-tight text-gray-900">
-                                Leitner Flashcard
+                                {sessionPlan.title}
                             </h1>
-                            <p className="mt-1 text-sm italic text-gray-400">
-                                Review. Repeat. Retain
+                            <p className="mt-1 max-w-2xl text-sm italic text-gray-400">
+                                {sessionPlan.overview}
                             </p>
                         </div>
 
-                        {/* Right: progress + how it works */}
                         <div className="flex items-center gap-5 flex-wrap">
                             <div className="min-w-[240px]">
                                 <div className="flex justify-between text-sm font-semibold text-gray-800 mb-1.5">
@@ -91,7 +210,10 @@ export default function LeitnerSession() {
                                     />
                                 </div>
                                 <p className="mt-1.5 text-xs text-gray-400">
-                                    {totalMastered} / {totalCards27} cards mastered
+                                    {totalMastered} / {totalCards} cards in Box 4
+                                </p>
+                                <p className="mt-1 text-xs text-gray-400">
+                                    {dueCount} card{dueCount === 1 ? '' : 's'} due now
                                 </p>
                             </div>
 
@@ -105,18 +227,16 @@ export default function LeitnerSession() {
                         </div>
                     </div>
 
-                    {/* ── How it works tooltip ── */}
                     {showHow && (
                         <div className="mb-6 rounded-2xl border border-purple-100 bg-white p-5 text-sm text-gray-500 leading-relaxed max-w-2xl">
-                            <strong className="text-purple-700">Leitner System:</strong> Cards start in Box 1. Answer <em>Easy</em> → card moves up a box. Answer <em>Hard</em> → stays. Answer <em>Again</em> → drops back to Box 1. Cards in Box 4 are mastered!
+                            <strong className="text-purple-700">Leitner System:</strong> Cards start in Box 1. Answer <em>Easy</em> to move the card up, <em>Hard</em> to keep it in the same box, and <em>Again</em> to send it back to Box 1. Higher boxes repeat less often using intervals of 1, 2, 4, and 8 turns.
                         </div>
                     )}
 
-                    {/* ── Leitner Boxes ── */}
                     <div className="mb-6 rounded-2xl border border-purple-100 bg-white p-7">
-                        <h2 className="text-base font-extrabold text-[#3b1f6e]">Leitner Boxed</h2>
+                        <h2 className="text-base font-extrabold text-[#3b1f6e]">Leitner Boxes</h2>
                         <p className="mb-5 mt-1 text-sm text-gray-400">
-                            Cards are promoted to the next boxes when you answered correctly.
+                            Cards repeat based on the interval of the box they belong to.
                         </p>
                         <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
                             {boxes.map((box) => (
@@ -129,23 +249,26 @@ export default function LeitnerSession() {
                                     </span>
                                     <span className="text-sm text-gray-400">{box.name}</span>
                                     <span className="text-4xl font-extrabold text-gray-900">{box.count}</span>
+                                    <span className="text-xs font-medium text-gray-400">Repeat every {box.interval} turn{box.interval === 1 ? '' : 's'}</span>
                                 </div>
                             ))}
                         </div>
                     </div>
 
-                    {/* ── Flashcard ── */}
                     {currentCard ? (
                         <div className="mx-auto max-w-2xl rounded-2xl border border-purple-100 bg-white p-7">
-                            {/* Card header */}
                             <div className="mb-6 flex items-center justify-between">
-                                <span className="text-base font-extrabold text-purple-700">Question</span>
+                                <div>
+                                    <span className="text-base font-extrabold text-purple-700">Question</span>
+                                    <p className="text-xs text-gray-400">
+                                        Box {currentCard.box} · Repeat every {BOX_INTERVALS[currentCard.box]} turn{BOX_INTERVALS[currentCard.box] === 1 ? '' : 's'}
+                                    </p>
+                                </div>
                                 <span className="rounded-full border border-purple-200 px-4 py-1.5 text-sm text-purple-600">
-                                    {cardIndex + 1} of {cards.length}
+                                    Turn {reviewTurn + 1}
                                 </span>
                             </div>
 
-                            {/* Question */}
                             <p
                                 className="cursor-pointer text-base text-gray-400 pb-6"
                                 onClick={() => setRevealed(true)}
@@ -154,7 +277,6 @@ export default function LeitnerSession() {
                             </p>
                             <hr className="mb-5 border-gray-100" />
 
-                            {/* Answer */}
                             <div className="mb-6">
                                 <p className="mb-1.5 text-sm font-extrabold text-purple-700">Answer</p>
                                 {revealed ? (
@@ -169,7 +291,6 @@ export default function LeitnerSession() {
                                 )}
                             </div>
 
-                            {/* Action buttons */}
                             <div className="flex gap-3">
                                 <button
                                     onClick={() => handleAnswer('again')}
@@ -196,8 +317,16 @@ export default function LeitnerSession() {
                         </div>
                     ) : (
                         <div className="mx-auto max-w-2xl rounded-2xl border border-purple-100 bg-white p-10 text-center">
-                            <p className="text-lg font-bold text-purple-700">🎉 All cards reviewed!</p>
-                            <p className="mt-2 text-sm text-gray-400">Come back tomorrow for your next review session.</p>
+                            <p className="text-lg font-bold text-purple-700">All cards are waiting for their next turn.</p>
+                            <p className="mt-2 text-sm text-gray-400">The queue is being spaced by Leitner intervals. Keep answering cards to move them through the boxes.</p>
+                            <div className="mt-6 flex justify-center gap-3">
+                                <Link
+                                    href={route('sessions')}
+                                    className="rounded-full border border-purple-200 bg-white px-5 py-2.5 text-sm font-semibold text-purple-700 transition hover:border-purple-400"
+                                >
+                                    Back to Sessions
+                                </Link>
+                            </div>
                         </div>
                     )}
 

@@ -109,15 +109,34 @@ class DocumentTextExtractor
 
         foreach ($phpWord->getSections() as $section) {
             foreach ($section->getElements() as $element) {
-                if (method_exists($element, 'getText')) {
-                    $text .= $element->getText() . "\n";
-                } elseif (method_exists($element, 'getElements')) {
-                    foreach ($element->getElements() as $child) {
-                        if (method_exists($child, 'getText')) {
-                            $text .= $child->getText() . "\n";
-                        }
-                    }
+                $text .= $this->extractTextFromElement($element);
+            }
+        }
+
+        return $text;
+    }
+
+    protected function extractTextFromElement($element): string
+    {
+        $text = '';
+
+        if (method_exists($element, 'getText')) {
+            $result = $element->getText();
+
+            if (is_string($result)) {
+                $text .= $result . "\n";
+            } elseif (is_object($result)) {
+                $text .= $this->extractTextFromElement($result);
+            } elseif (is_array($result)) {
+                foreach ($result as $item) {
+                    $text .= $this->extractTextFromElement($item);
                 }
+            }
+        }
+
+        if (method_exists($element, 'getElements')) {
+            foreach ($element->getElements() as $child) {
+                $text .= $this->extractTextFromElement($child);
             }
         }
 

@@ -11,7 +11,7 @@ return new class extends Migration {
             $table->id('task_id');
             $table->foreignId('session_id')->constrained('study_sessions', 'session_id')->cascadeOnDelete();
             $table->string('task_type', 50);
-            $table->text('question')->nullable();
+            $table->text('content')->nullable();
             $table->text('ref_text');
             $table->unsignedInteger('order_no');
 

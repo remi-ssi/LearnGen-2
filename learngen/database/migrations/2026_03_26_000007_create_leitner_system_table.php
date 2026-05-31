@@ -7,12 +7,11 @@ return new class extends Migration {
 
     public function up(): void
     {
-        Schema::create('feynman', function (Blueprint $table) {
+        Schema::create('leitner', function (Blueprint $table) {
             $table->foreignId('session_id')->primary()->constrained('study_sessions', 'session_id')->cascadeOnDelete();
-            $table->string('concept', 300);
-            $table->text('explanation');
-            $table->text('feedback')->nullable();
-            $table->boolean('revision_needed')->default(false);
+            $table->string('question', 300);
+            $table->string('answer', 300);
+            $table->string('box_level');
         });
     }
 

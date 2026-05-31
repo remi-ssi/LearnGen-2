@@ -5,6 +5,7 @@ import { useState, useCallback } from 'react';
 import Modal from '@/Components/Modal';
 
 const GENERATED_POMODORO_SESSION_KEY = 'learngen.generatedPomodoroSession';
+const GENERATED_LEITNER_SESSION_KEY = 'learngen.generatedLeitnerSession';
 
 export default function Sessions() {
     const [showModal, setShowModal] = useState(false);
@@ -169,6 +170,7 @@ export default function Sessions() {
                 }
 
                 if (formData.technique === 'leitner' && sessionData) {
+                    window.sessionStorage.setItem(GENERATED_LEITNER_SESSION_KEY, JSON.stringify(sessionData));
                     window.location.assign(route('sessions.leitner'));
                 }
             })
