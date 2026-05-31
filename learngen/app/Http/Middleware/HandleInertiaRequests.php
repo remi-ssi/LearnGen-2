@@ -2,6 +2,7 @@
 
 namespace App\Http\Middleware;
 
+use App\Services\AuthPayloadCipher;
 use Illuminate\Http\Request;
 use Inertia\Middleware;
 
@@ -29,6 +30,8 @@ class HandleInertiaRequests extends Middleware
      */
     public function share(Request $request): array
     {
-        return parent::share($request);
+        return array_merge(parent::share($request), [
+            'authCryptoPublicKey' => app(AuthPayloadCipher::class)->publicKey($request),
+        ]);
     }
 }
