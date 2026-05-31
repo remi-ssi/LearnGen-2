@@ -2,6 +2,7 @@
 
 namespace App\Providers;
 
+use App\Services\EmailVerificationTokenService;
 use Illuminate\Auth\Notifications\VerifyEmail;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
@@ -38,6 +39,19 @@ class AppServiceProvider extends ServiceProvider
 
     protected function configureVerifyEmailNotification(): void
     {
+        VerifyEmail::createUrlUsing(function (object $notifiable): string {
+            $token = app(EmailVerificationTokenService::class)->issue($notifiable);
+
+            return URL::temporarySignedRoute(
+                'verification.verify',
+                now()->addMinutes(config('auth.verification.expire', 60)),
+                [
+                    'id' => $notifiable->getKey(),
+                    'token' => $token,
+                ]
+            );
+        });
+
         VerifyEmail::toMailUsing(function (object $notifiable, string $url): MailMessage {
             return (new MailMessage)
                 ->subject('Verify Your LearnGen Email')
