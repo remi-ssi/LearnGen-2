@@ -96,6 +96,7 @@ class GeminiService
         $technique = $input['technique'] ?? 'pomodoro';
                 $cardCount = max(1, (int) ($input['cardCount'] ?? 10));
         $extractedText = trim((string) ($input['extractedText'] ?? ''));
+        $extractedText = mb_substr($extractedText, 0, 20000);
 
         if ($technique === 'leitner') {
             return <<<PROMPT

@@ -1,22 +1,43 @@
 // resources/js/Pages/Auth/Login.jsx
-import { Head, Link, useForm } from '@inertiajs/react';
+import { Head, Link, router, usePage } from '@inertiajs/react';
+import { useState } from 'react';
 import AuthLayout from '@/Layouts/AuthLayout';
 import InputField from '@/Components/InputField';
-import Checkbox from '@/Components/Checkbox';
 import { LoginBranding } from '@/Components/AuthBrandingPanel';
 import { CubeLogoSmall } from '@/Components/ApplicationLogo';
+import { encryptAuthPayload } from '@/lib/authPayloadCipher';
 
 export default function Login({ status, canResetPassword }) {
-  const { data, setData, post, processing, errors, reset } = useForm({
+  const { props } = usePage();
+  const errors = props.errors || {};
+  const authCryptoPublicKey = props.authCryptoPublicKey;
+  const [data, setData] = useState({
     email: '',
     password: '',
   });
+  const [processing, setProcessing] = useState(false);
 
-  const submit = (e) => {
+  const submit = async (e) => {
     e.preventDefault();
-    post(route('login'), {
-      onFinish: () => reset('password'),
-    });
+    setProcessing(true);
+
+    try {
+      const encryptedPayload = await encryptAuthPayload(authCryptoPublicKey, {
+        email: data.email,
+        password: data.password,
+      });
+
+      router.post(route('login'), { encrypted_payload: encryptedPayload }, {
+        replace: true,
+        onFinish: () => {
+          setProcessing(false);
+          setData((current) => ({ ...current, password: '' }));
+        },
+      });
+    } catch (error) {
+      setProcessing(false);
+      throw error;
+    }
   };
 
   return (
@@ -56,9 +77,9 @@ export default function Login({ status, canResetPassword }) {
             )}
 
             <form onSubmit={submit} className="flex flex-col gap-5">
-              <InputField label="Email" id="email" type="email" value={data.email} onChange={(e) => setData('email', e.target.value)} placeholder="Enter your email" autoComplete="username" error={errors.email}/>
+                <InputField label="Email" id="email" type="email" value={data.email} onChange={(e) => setData((current) => ({ ...current, email: e.target.value }))} placeholder="Enter your email" autoComplete="username" error={errors.email}/>
 
-              <InputField label="Password" id="password" type="password" value={data.password} onChange={(e) => setData('password', e.target.value)}
+              <InputField label="Password" id="password" type="password" value={data.password} onChange={(e) => setData((current) => ({ ...current, password: e.target.value }))}
                   placeholder="Enter your password" autoComplete="current-password" error={errors.password}
                   rightLabel={ canResetPassword && (
                     <Link href={route('password.request')} className="text-xs text-accent hover:underline">Forgot password?</Link>

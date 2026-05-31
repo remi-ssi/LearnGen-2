@@ -51,6 +51,7 @@ class DocumentTextExtractor
 
     protected function cleanText(string $text):string
     {
+        $text = strip_tags($text);
         $text =  html_entity_decode($text, ENT_QUOTES | ENT_HTML5, 'UTF-8');
         $text = preg_replace('/\s+/u', ' ', $text); //multiple space to single space
         $text = preg_replace('/\n\s*\n/', "\n\n", $text); //paragraph breaks
@@ -78,6 +79,35 @@ class DocumentTextExtractor
 
         if ($file->getSize() > 10 * 1024 * 1024) {
             throw new Exception('File exceeds 10MB limit.');
+        }
+
+        $extension = strtolower($file->getClientOriginalExtension());
+        $mimeType = $file->getMimeType();
+
+        $allowedMimeTypes = [
+            'pdf' => ['application/pdf'],
+            'docx' => ['application/vnd.openxmlformats-officedocument.wordprocessingml.document'],
+            'txt' => ['text/plain'],
+        ];
+
+        if (! array_key_exists($extension, $allowedMimeTypes)) {
+            throw new Exception('Invalid file type. Only PDF, DOCX, TXT are supported.');
+        }
+
+        if (! in_array($mimeType, $allowedMimeTypes[$extension], true)) {
+            throw new Exception('Invalid file type. File extension and MIME type must match.');
+        }
+
+        if ($extension === 'pdf' && ! $this->looksLikePdf($file->getRealPath() ?: '')) {
+            throw new Exception('Invalid PDF file signature.');
+        }
+
+        if ($extension === 'docx' && ! $this->looksLikeDocx($file->getRealPath() ?: '')) {
+            throw new Exception('Invalid DOCX file signature.');
+        }
+
+        if ($extension === 'txt' && $this->looksLikeBinary($file->getRealPath() ?: '')) {
+            throw new Exception('TXT files must contain plain text only.');
         }
     }
 
@@ -146,5 +176,50 @@ class DocumentTextExtractor
     protected function extractFromTxt(string $path): string
     {
         return file_get_contents($path) ?? '';
+    }
+
+    protected function looksLikePdf(string $path): bool
+    {
+        $handle = @fopen($path, 'rb');
+
+        if (! $handle) {
+            return false;
+        }
+
+        $signature = fread($handle, 4) ?: '';
+        fclose($handle);
+
+        return $signature === '%PDF';
+    }
+
+    protected function looksLikeDocx(string $path): bool
+    {
+        if (! class_exists(\ZipArchive::class)) {
+            return false;
+        }
+
+        $zip = new \ZipArchive();
+
+        if ($zip->open($path) !== true) {
+            return false;
+        }
+
+        $hasContentTypes = $zip->locateName('[Content_Types].xml') !== false;
+        $hasDocument = $zip->locateName('word/document.xml') !== false;
+
+        $zip->close();
+
+        return $hasContentTypes && $hasDocument;
+    }
+
+    protected function looksLikeBinary(string $path): bool
+    {
+        $sample = @file_get_contents($path, false, null, 0, 2048);
+
+        if ($sample === false) {
+            return true;
+        }
+
+        return str_contains($sample, "\0");
     }
 }

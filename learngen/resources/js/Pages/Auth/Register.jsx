@@ -1,12 +1,17 @@
 // resources/js/Pages/Auth/Register.jsx
-import { Head, Link, useForm } from '@inertiajs/react';
+import { Head, Link, router, usePage } from '@inertiajs/react';
+import { useState } from 'react';
 import AuthLayout from '@/Layouts/AuthLayout';
 import InputField from '@/Components/InputField';
 import { SignupBranding } from '@/Components/AuthBrandingPanel';
 import { CubeLogoSmall } from '@/Components/ApplicationLogo';
+import { encryptAuthPayload } from '@/lib/authPayloadCipher';
 
 export default function Register() {
-  const { data, setData, post, processing, errors } = useForm({
+  const { props } = usePage();
+  const errors = props.errors || {};
+  const authCryptoPublicKey = props.authCryptoPublicKey;
+  const [data, setData] = useState({
     first_name: '',
     last_name: '',
     middle_name: '',
@@ -14,10 +19,37 @@ export default function Register() {
     password: '',
     password_confirmation: '',
   });
+  const [processing, setProcessing] = useState(false);
 
-  const submit = (e) => {
+  const submit = async (e) => {
     e.preventDefault();
-    post(route('register'));
+
+    setProcessing(true);
+
+    try {
+      const encryptedPayload = await encryptAuthPayload(authCryptoPublicKey, {
+        first_name: data.first_name,
+        last_name: data.last_name,
+        middle_name: data.middle_name,
+        email: data.email,
+        password: data.password,
+        password_confirmation: data.password_confirmation,
+      });
+
+      router.post(route('register'), { encrypted_payload: encryptedPayload }, {
+        onFinish: () => {
+          setProcessing(false);
+          setData((current) => ({
+            ...current,
+            password: '',
+            password_confirmation: '',
+          }));
+        },
+      });
+    } catch (error) {
+      setProcessing(false);
+      throw error;
+    }
   };
 
   return (
@@ -56,23 +88,23 @@ export default function Register() {
             </a>
 
             <form onSubmit={submit} className="flex flex-col gap-5">
-              <InputField label="First Name" id="first_name" value={data.first_name} onChange={(e) => setData('first_name', e.target.value)}
+              <InputField label="First Name" id="first_name" value={data.first_name} onChange={(e) => setData((current) => ({ ...current, first_name: e.target.value }))}
                 placeholder="Enter your first name"  error={errors.first_name}
               />
 
-              <InputField label="Last Name" id="last_name" value={data.last_name} onChange={(e) => setData('last_name', e.target.value)}
+              <InputField label="Last Name" id="last_name" value={data.last_name} onChange={(e) => setData((current) => ({ ...current, last_name: e.target.value }))}
                 placeholder="Enter your last name" error={errors.last_name}
               />
 
-              <InputField  label="Middle Name (Optional)" id="middle_name" value={data.middle_name} onChange={(e) => setData('middle_name', e.target.value)}
+              <InputField  label="Middle Name (Optional)" id="middle_name" value={data.middle_name} onChange={(e) => setData((current) => ({ ...current, middle_name: e.target.value }))}
                 placeholder="Enter your middle name"  error={errors.middle_name} required={false}
               />
 
-              <InputField label="Email" id="email" type="email" value={data.email} onChange={(e) => setData('email', e.target.value)} placeholder="Enter your email"
+              <InputField label="Email" id="email" type="email" value={data.email} onChange={(e) => setData((current) => ({ ...current, email: e.target.value }))} placeholder="Enter your email"
                 autoComplete="email" error={errors.email}
               />
 
-              <InputField label="Password" id="password" type="password" value={data.password} onChange={(e) => setData('password', e.target.value)}
+              <InputField label="Password" id="password" type="password" value={data.password} onChange={(e) => setData((current) => ({ ...current, password: e.target.value }))}
                 placeholder="Create a password" autoComplete="new-password" error={errors.password}
               />
 
@@ -80,7 +112,7 @@ export default function Register() {
               
 
               <InputField label="Confirm Password" id="password_confirmation" type="password" value={data.password_confirmation}
-                onChange={(e) => setData('password_confirmation', e.target.value)} placeholder="Confirm your password" autoComplete="new-password" error={errors.password_confirmation}
+                onChange={(e) => setData((current) => ({ ...current, password_confirmation: e.target.value }))} placeholder="Confirm your password" autoComplete="new-password" error={errors.password_confirmation}
               />
 
               <button type="submit" disabled={processing} className="mt-3 w-full rounded-xl bg-accent py-[15px] text-[15px] font-medium text-white transition-colors hover:bg-purple-500 disabled:cursor-not-allowed disabled:opacity-60" >
