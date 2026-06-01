@@ -89,7 +89,7 @@ export default function Login({ status, canResetPassword }) {
               <button
                 type="submit"
                 disabled={processing}
-                className="mt-1 w-full rounded-xl bg-accent py-[15px] text-[15px] font-medium text-white transition-colors hover:bg-purple-500 disabled:cursor-not-allowed disabled:opacity-60"
+                className="mt-1 w-full rounded-xl bg-accent py-[15px] text-[15px] font-medium text-white transition-colors bg-purple-500 disabled:cursor-not-allowed disabled:opacity-60"
               >
                 {processing ? 'Signing in...' : 'Sign in'}
               </button>

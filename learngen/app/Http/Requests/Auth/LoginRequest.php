@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests\Auth;
 
+use App\Models\User;
 use Illuminate\Auth\Events\Lockout;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
@@ -12,6 +13,10 @@ use Illuminate\Validation\ValidationException;
 
 class LoginRequest extends FormRequest
 {
+    private const MAX_FAILED_ATTEMPTS = 3;
+
+    private const LOCKOUT_MINUTES = 60;
+
     /**
      * Determine if the user is authorized to make this request.
      */
@@ -40,14 +45,36 @@ class LoginRequest extends FormRequest
      */
     public function authenticate(): void
     {
+        $user = User::where('email', $this->input('email'))->first();
+
+        if ($user) {
+            $user->unlockExpiredLoginLockout();
+
+            if ($user->isLoginLocked()) {
+                throw ValidationException::withMessages([
+                    'email' => trans('auth.locked', [
+                        'minutes' => self::LOCKOUT_MINUTES,
+                    ]),
+                ]);
+            }
+        }
+
         $this->ensureIsNotRateLimited();
 
         if (! Auth::attempt($this->only('email', 'password'), $this->boolean('remember'))) {
+            if ($user) {
+                $user->recordFailedLoginAttempt(self::MAX_FAILED_ATTEMPTS, self::LOCKOUT_MINUTES);
+            }
+
             RateLimiter::hit($this->throttleKey());
 
             throw ValidationException::withMessages([
                 'email' => trans('auth.failed'),
             ]);
+        }
+
+        if ($user) {
+            $user->clearLoginLockout();
         }
 
         RateLimiter::clear($this->throttleKey());

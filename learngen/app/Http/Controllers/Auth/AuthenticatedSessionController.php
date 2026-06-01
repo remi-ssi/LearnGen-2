@@ -17,9 +17,10 @@ class AuthenticatedSessionController extends Controller
     /**Display the login view.*/
     public function create(): Response
     {
+        //render log in page
         return Inertia::render('Auth/Login', [
             'canResetPassword' => Route::has('password.request'),
-            'status' => session('status'),
+            'status' => session('status'), //reads current session status
         ]);
     }
 

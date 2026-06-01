@@ -7,6 +7,7 @@ use Database\Factories\UserFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Schema;
 
 class User extends Authenticatable implements MustVerifyEmail
@@ -48,8 +49,53 @@ class User extends Authenticatable implements MustVerifyEmail
     {
         return [
             'email_verified_at' => 'datetime',
+            'locked_until' => 'datetime',
             'password' => 'hashed',
         ];
+    }
+
+    public function clearLoginLockout(): void
+    {
+        $this->forceFill([
+            'failed_login_attempts' => 0,
+            'locked_until' => null,
+        ])->save();
+    }
+
+    public function unlockExpiredLoginLockout(): void
+    {
+        if ($this->locked_until === null) {
+            return;
+        }
+
+        if (Carbon::parse($this->locked_until)->isFuture()) {
+            return;
+        }
+
+        $this->clearLoginLockout();
+    }
+
+    public function isLoginLocked(): bool
+    {
+        return $this->locked_until !== null && Carbon::parse($this->locked_until)->isFuture();
+    }
+
+    public function recordFailedLoginAttempt(int $maxAttempts = 3, int $lockoutMinutes = 60): void
+    {
+        $attempts = (int) $this->failed_login_attempts + 1;
+
+        if ($attempts >= $maxAttempts) {
+            $this->forceFill([
+                'failed_login_attempts' => 0,
+                'locked_until' => now()->addMinutes($lockoutMinutes),
+            ])->save();
+
+            return;
+        }
+
+        $this->forceFill([
+            'failed_login_attempts' => $attempts,
+        ])->save();
     }
 
     protected static function booted(): void
