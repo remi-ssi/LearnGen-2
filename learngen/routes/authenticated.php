@@ -5,7 +5,7 @@ use App\Http\Controllers\SessionController;
 use Illuminate\Support\Facades\Route;
 use Inertia\Inertia;
 
-Route::middleware(['auth', 'verified', 'check.jwt.expiry'])->group(function () {
+Route::middleware(['auth', 'verified', 'check.session.expiry'])->group(function () {
     Route::get('/dashboard', function () {
         return Inertia::render('Dashboard');
     })->name('dashboard');

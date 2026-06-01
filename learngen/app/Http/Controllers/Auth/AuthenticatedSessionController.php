@@ -4,7 +4,7 @@ namespace App\Http\Controllers\Auth;
 
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Auth\LoginRequest;
-use App\Services\JwtService;
+use App\Services\SessionExpiryService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -32,9 +32,9 @@ class AuthenticatedSessionController extends Controller
         // regenerate session and store only the expiry time for session timing
         $request->session()->regenerate();
 
-        $jwtTtl = (int) config('jwt.ttl', 3600);
-        $jwtData = app(JwtService::class)->generateFor($request->user(), $jwtTtl);
-        $request->session()->put('jwt.expires_at', $jwtData['expires_at']);
+        $sessionExpiryTtl = (int) config('session_expiry.ttl', 3600);
+        $expiryData = app(SessionExpiryService::class)->generateFor($request->user(), $sessionExpiryTtl);
+        $request->session()->put('session.expires_at', $expiryData['expires_at']);
 
         return redirect()->intended(route('dashboard', absolute: false));
     }
@@ -45,7 +45,7 @@ class AuthenticatedSessionController extends Controller
         Auth::guard('web')->logout();
 
         $request->session()->invalidate();
-        $request->session()->forget(['jwt.expires_at']);
+        $request->session()->forget(['session.expires_at']);
 
         $request->session()->regenerateToken();
 

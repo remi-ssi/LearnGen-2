@@ -4,7 +4,7 @@ namespace App\Http\Controllers\Auth;
 
 use App\Http\Controllers\Controller;
 use App\Models\User;
-use App\Services\JwtService;
+use App\Services\SessionExpiryService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -57,13 +57,24 @@ class GoogleAuthController extends Controller
             $user->forceFill(['email_verified_at' => now()])->save();
         }
 
+        $user->unlockExpiredLoginLockout();
+
+        if ($user->isLoginLocked()) {
+            return redirect()->route('login')
+                ->withErrors([
+                    'email' => trans('auth.locked', [
+                        'minutes' => (int) config('auth.lockout_minutes', 15),
+                    ]),
+                ]);
+        }
+
         Auth::login($user, true);
         $request->session()->regenerate();
 
         // store only the expiry time for session timing
-        $jwtTtl = (int) config('jwt.ttl', 3600);
-        $jwtData = app(JwtService::class)->generateFor($user, $jwtTtl);
-        $request->session()->put('jwt.expires_at', $jwtData['expires_at']);
+        $sessionExpiryTtl = (int) config('session_expiry.ttl', 3600);
+        $expiryData = app(SessionExpiryService::class)->generateFor($user, $sessionExpiryTtl);
+        $request->session()->put('session.expires_at', $expiryData['expires_at']);
 
         return redirect()->intended(route('dashboard', absolute: false));
     }

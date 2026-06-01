@@ -78,6 +78,8 @@ return [
         'cooldown' => 60,
     ],
 
+    'lockout_minutes' => env('AUTH_LOCKOUT_MINUTES', 15),
+
     /*
     |--------------------------------------------------------------------------
     | Resetting Passwords

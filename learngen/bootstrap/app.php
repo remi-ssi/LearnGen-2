@@ -18,7 +18,7 @@ return Application::configure(basePath: dirname(__DIR__))
         ]);
 
         $middleware->alias([
-            'check.jwt.expiry' => \App\Http\Middleware\CheckJwtExpiry::class,
+            'check.session.expiry' => \App\Http\Middleware\CheckSessionExpiry::class,
             'decrypt.auth.payload' => \App\Http\Middleware\DecryptAuthPayload::class,
         ]);
 

@@ -180,25 +180,25 @@ class DocumentTextExtractor
 
     protected function looksLikePdf(string $path): bool
     {
-        $handle = @fopen($path, 'rb');
+        $handle = @fopen($path, 'rb'); //reads binary 
 
         if (! $handle) {
             return false;
         }
 
-        $signature = fread($handle, 4) ?: '';
+        $signature = fread($handle, 4) ?: ''; //read frist 4 bytes of file
         fclose($handle);
 
-        return $signature === '%PDF';
+        return $signature === '%PDF'; 
     }
 
     protected function looksLikeDocx(string $path): bool
     {
-        if (! class_exists(\ZipArchive::class)) {
+        if (! class_exists(\ZipArchive::class)) { 
             return false;
         }
 
-        $zip = new \ZipArchive();
+        $zip = new \ZipArchive(); //check if files is zip
 
         if ($zip->open($path) !== true) {
             return false;
@@ -214,12 +214,12 @@ class DocumentTextExtractor
 
     protected function looksLikeBinary(string $path): bool
     {
-        $sample = @file_get_contents($path, false, null, 0, 2048);
+        $sample = @file_get_contents($path, false, null, 0, 2048); //reads 2048 bytes (2KB)
 
         if ($sample === false) {
             return true;
         }
 
-        return str_contains($sample, "\0");
+        return str_contains($sample, "\0"); //null bytes (check if binary file)
     }
 }

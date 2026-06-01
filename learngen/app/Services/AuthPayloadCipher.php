@@ -8,7 +8,6 @@ use RuntimeException;
 class AuthPayloadCipher
 {
     private const PRIVATE_KEY_SESSION_KEY = 'auth_payload.private_key';
-
     private const PUBLIC_KEY_SESSION_KEY = 'auth_payload.public_key';
 
     private const DEFAULT_PUBLIC_KEY = <<<'PEM'

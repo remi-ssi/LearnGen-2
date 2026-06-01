@@ -15,8 +15,6 @@ class LoginRequest extends FormRequest
 {
     private const MAX_FAILED_ATTEMPTS = 3;
 
-    private const LOCKOUT_MINUTES = 60;
-
     /**
      * Determine if the user is authorized to make this request.
      */
@@ -53,7 +51,7 @@ class LoginRequest extends FormRequest
             if ($user->isLoginLocked()) {
                 throw ValidationException::withMessages([
                     'email' => trans('auth.locked', [
-                        'minutes' => self::LOCKOUT_MINUTES,
+                        'minutes' => $this->lockoutMinutes(),
                     ]),
                 ]);
             }
@@ -63,9 +61,9 @@ class LoginRequest extends FormRequest
 
         if (! Auth::attempt($this->only('email', 'password'), $this->boolean('remember'))) {
             if ($user) {
-                $user->recordFailedLoginAttempt(self::MAX_FAILED_ATTEMPTS, self::LOCKOUT_MINUTES);
+                $user->recordFailedLoginAttempt(self::MAX_FAILED_ATTEMPTS, $this->lockoutMinutes());
             }
-
+            
             RateLimiter::hit($this->throttleKey());
 
             throw ValidationException::withMessages([
@@ -109,5 +107,10 @@ class LoginRequest extends FormRequest
     public function throttleKey(): string
     {
         return Str::transliterate(Str::lower($this->string('email')).'|'.$this->ip());
+    }
+
+    private function lockoutMinutes(): int
+    {
+        return (int) config('auth.lockout_minutes', 15);
     }
 }
