@@ -94,6 +94,7 @@ PEM;
             throw new RuntimeException('Unable to decrypt the auth payload key.');
         }
 
+        //decrypt the actualtext payload using the AES-256-GCM symmetric key
         $plaintext = openssl_decrypt($ciphertext, 'aes-256-gcm', $aesKey, OPENSSL_RAW_DATA, $iv, $tag);
 
         if ($plaintext === false) {
@@ -127,6 +128,7 @@ PEM;
             throw new RuntimeException('Unable to encrypt the auth payload.');
         }
 
+        // decrypt the AES key with the private RSA from the session
         if (! openssl_public_encrypt($aesKey, $encryptedKey, $publicKey, OPENSSL_PKCS1_OAEP_PADDING)) {
             throw new RuntimeException('Unable to encrypt the auth payload key.');
         }

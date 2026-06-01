@@ -233,34 +233,37 @@ export default function LeitnerSession() {
                         </div>
                     )}
 
-                    <div className="mb-6 rounded-2xl border border-purple-100 bg-white p-7">
-                        <h2 className="text-base font-extrabold text-[#3b1f6e]">Leitner Boxes</h2>
-                        <p className="mb-5 mt-1 text-sm text-gray-400">
-                            Cards repeat based on the interval of the box they belong to.
-                        </p>
-                        <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
+                    {/* Leitner Boxes — compact */}
+                    <div className="mb-6 rounded-2xl border border-purple-100 bg-white px-5 py-4">
+                        <div className="flex items-center gap-4 mb-3">
+                            <div>
+                                <h2 className="text-sm font-extrabold text-[#3b1f6e]">Leitner Boxes</h2>
+                                <p className="text-xs text-gray-400">Cards repeat based on box interval.</p>
+                            </div>
+                        </div>
+                        <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
                             {boxes.map((box) => (
                                 <div
                                     key={box.id}
-                                    className={`${box.color} flex flex-col items-center gap-2.5 rounded-2xl px-4 py-5`}
+                                    className={`${box.color} flex flex-col items-center gap-1.5 rounded-xl px-3 py-3`}
                                 >
-                                    <span className={`${box.badgeBg} ${box.badgeText} rounded-full px-4 py-1 text-sm font-bold`}>
+                                    <span className={`${box.badgeBg} ${box.badgeText} rounded-full px-3 py-0.5 text-xs font-bold`}>
                                         {box.label}
                                     </span>
-                                    <span className="text-sm text-gray-400">{box.name}</span>
-                                    <span className="text-4xl font-extrabold text-gray-900">{box.count}</span>
-                                    <span className="text-xs font-medium text-gray-400">Repeat every {box.interval} turn{box.interval === 1 ? '' : 's'}</span>
+                                    <span className="text-xs text-gray-400">{box.name}</span>
+                                    <span className="text-3xl font-extrabold text-gray-900">{box.count}</span>
+                                    <span className="text-xs font-medium text-gray-400">Every {box.interval} turn{box.interval === 1 ? '' : 's'}</span>
                                 </div>
                             ))}
                         </div>
                     </div>
 
                     {currentCard ? (
-                        <div className="mx-auto max-w-2xl rounded-2xl border border-purple-100 bg-white p-7">
-                            <div className="mb-6 flex items-center justify-between">
+                        <div className="mx-auto max-w-3xl rounded-2xl border border-purple-100 bg-white p-10">
+                            <div className="mb-8 flex items-center justify-between">
                                 <div>
-                                    <span className="text-base font-extrabold text-purple-700">Question</span>
-                                    <p className="text-xs text-gray-400">
+                                    <span className="text-lg font-extrabold text-purple-700">Question</span>
+                                    <p className="text-sm text-gray-400">
                                         Box {currentCard.box} · Repeat every {BOX_INTERVALS[currentCard.box]} turn{BOX_INTERVALS[currentCard.box] === 1 ? '' : 's'}
                                     </p>
                                 </div>
@@ -270,21 +273,21 @@ export default function LeitnerSession() {
                             </div>
 
                             <p
-                                className="cursor-pointer text-base text-gray-400 pb-6"
+                                className="cursor-pointer text-xl leading-relaxed text-gray-700 pb-8 min-h-[80px]"
                                 onClick={() => setRevealed(true)}
                             >
                                 {currentCard.question}
                             </p>
-                            <hr className="mb-5 border-gray-100" />
+                            <hr className="mb-7 border-gray-100" />
 
-                            <div className="mb-6">
-                                <p className="mb-1.5 text-sm font-extrabold text-purple-700">Answer</p>
+                            <div className="mb-8">
+                                <p className="mb-2 text-base font-extrabold text-purple-700">Answer</p>
                                 {revealed ? (
-                                    <p className="text-sm leading-relaxed text-gray-500">{currentCard.answer}</p>
+                                    <p className="text-base leading-relaxed text-gray-500 min-h-[60px]">{currentCard.answer}</p>
                                 ) : (
                                     <button
                                         onClick={() => setRevealed(true)}
-                                        className="text-sm text-purple-400 underline underline-offset-2 hover:text-purple-600"
+                                        className="text-base text-purple-400 underline underline-offset-2 hover:text-purple-600"
                                     >
                                         Tap to reveal answer
                                     </button>
@@ -295,21 +298,21 @@ export default function LeitnerSession() {
                                 <button
                                     onClick={() => handleAnswer('again')}
                                     disabled={!revealed}
-                                    className="flex-1 rounded-full bg-[#ffd9d4] py-3.5 text-sm font-bold text-[#e05c4a] transition hover:opacity-80 disabled:opacity-40"
+                                    className="flex-1 rounded-full bg-[#ffd9d4] py-4 text-base font-bold text-[#e05c4a] transition hover:opacity-80 disabled:opacity-40"
                                 >
                                     Again
                                 </button>
                                 <button
                                     onClick={() => handleAnswer('hard')}
                                     disabled={!revealed}
-                                    className="flex-1 rounded-full bg-[#fde8cf] py-3.5 text-sm font-bold text-[#d97c2a] transition hover:opacity-80 disabled:opacity-40"
+                                    className="flex-1 rounded-full bg-[#fde8cf] py-4 text-base font-bold text-[#d97c2a] transition hover:opacity-80 disabled:opacity-40"
                                 >
                                     Hard
                                 </button>
                                 <button
                                     onClick={() => handleAnswer('easy')}
                                     disabled={!revealed}
-                                    className="flex-1 rounded-full bg-[#c0f0d4] py-3.5 text-sm font-bold text-[#2a9c5e] transition hover:opacity-80 disabled:opacity-40"
+                                    className="flex-1 rounded-full bg-[#c0f0d4] py-4 text-base font-bold text-[#2a9c5e] transition hover:opacity-80 disabled:opacity-40"
                                 >
                                     Easy
                                 </button>

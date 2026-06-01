@@ -81,6 +81,18 @@ class GeminiService
             return true;
         }
 
+        if (stripos($message, 'high demand') !== false || stripos($message, 'try again later') !== false) {
+            return true;
+        }
+
+        if (stripos($message, 'rate limit') !== false || stripos($message, 'resource exhausted') !== false) {
+            return true;
+        }
+
+        if (stripos($message, 'too many requests') !== false || stripos($message, 'service unavailable') !== false) {
+            return true;
+        }
+
         if (stripos($message, 'not found') !== false || stripos($message, 'unsupported') !== false) {
             return true;
         }
