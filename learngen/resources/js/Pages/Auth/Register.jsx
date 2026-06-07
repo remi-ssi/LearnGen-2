@@ -7,6 +7,10 @@ import { SignupBranding } from '@/Components/AuthBrandingPanel';
 import { CubeLogoSmall } from '@/Components/ApplicationLogo';
 import { encryptAuthPayload } from '@/lib/authPayloadCipher';
 
+const namePattern = /^[A-Za-z]+(?:\s[A-Za-z]+)*$/;
+const passwordPattern = /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[^A-Za-z0-9]).{8,}$/;
+const gmailPattern = /^[^\s@]+@gmail\.com$/i;
+
 export default function Register() {
   const { props } = usePage();
   const errors = props.errors || {};
@@ -14,23 +18,82 @@ export default function Register() {
   const [data, setData] = useState({
     first_name: '',
     last_name: '',
-    middle_name: '',
     email: '',
     password: '',
     password_confirmation: '',
   });
+  const [localErrors, setLocalErrors] = useState({});
   const [processing, setProcessing] = useState(false);
+
+  const validateForm = () => {
+    const nextErrors = {};
+
+    if (!data.first_name.trim()) {
+      nextErrors.first_name = 'First name is required.';
+    } else if (!namePattern.test(data.first_name.trim())) {
+      nextErrors.first_name = 'First name can only contain letters and spaces.';
+    }
+
+    if (!data.last_name.trim()) {
+      nextErrors.last_name = 'Last name is required.';
+    } else if (!namePattern.test(data.last_name.trim())) {
+      nextErrors.last_name = 'Last name can only contain letters and spaces.';
+    }
+
+    if (!data.email.trim()) {
+      nextErrors.email = 'Email is required.';
+    } else if (!gmailPattern.test(data.email.trim())) {
+      nextErrors.email = 'Email must end with @gmail.com.';
+    }
+
+    if (!data.password) {
+      nextErrors.password = 'Password is required.';
+    } else if (!passwordPattern.test(data.password)) {
+      nextErrors.password = 'Password must be at least 8 characters and include an uppercase letter, a lowercase letter, a number, and a special character.';
+    }
+
+    if (!data.password_confirmation) {
+      nextErrors.password_confirmation = 'Please confirm your password.';
+    } else if (data.password !== data.password_confirmation) {
+      nextErrors.password_confirmation = 'Passwords do not match.';
+    }
+
+    return nextErrors;
+  };
+
+  const handleChange = (field) => (event) => {
+    const value = event.target.value;
+
+    setData((current) => ({ ...current, [field]: value }));
+    setLocalErrors((current) => {
+      if (!current[field]) {
+        return current;
+      }
+
+      const nextErrors = { ...current };
+      delete nextErrors[field];
+
+      return nextErrors;
+    });
+  };
 
   const submit = async (e) => {
     e.preventDefault();
 
+    const nextErrors = validateForm();
+
+    if (Object.keys(nextErrors).length > 0) {
+      setLocalErrors(nextErrors);
+      return;
+    }
+
     setProcessing(true);
+    setLocalErrors({});
 
     try {
       const encryptedPayload = await encryptAuthPayload(authCryptoPublicKey, {
         first_name: data.first_name,
         last_name: data.last_name,
-        middle_name: data.middle_name,
         email: data.email,
         password: data.password,
         password_confirmation: data.password_confirmation,
@@ -88,31 +151,27 @@ export default function Register() {
             </a>
 
             <form onSubmit={submit} className="flex flex-col gap-5">
-              <InputField label="First Name" id="first_name" value={data.first_name} onChange={(e) => setData((current) => ({ ...current, first_name: e.target.value }))}
-                placeholder="Enter your first name"  error={errors.first_name}
+              <InputField label="First Name" id="first_name" value={data.first_name} onChange={handleChange('first_name')}
+                placeholder="Enter your first name"  error={localErrors.first_name || errors.first_name}
               />
 
-              <InputField label="Last Name" id="last_name" value={data.last_name} onChange={(e) => setData((current) => ({ ...current, last_name: e.target.value }))}
-                placeholder="Enter your last name" error={errors.last_name}
+              <InputField label="Last Name" id="last_name" value={data.last_name} onChange={handleChange('last_name')}
+                placeholder="Enter your last name" error={localErrors.last_name || errors.last_name}
               />
 
-              <InputField  label="Middle Name (Optional)" id="middle_name" value={data.middle_name} onChange={(e) => setData((current) => ({ ...current, middle_name: e.target.value }))}
-                placeholder="Enter your middle name"  error={errors.middle_name} required={false}
+              <InputField label="Email" id="email" type="email" value={data.email} onChange={handleChange('email')} placeholder="Enter your email"
+                autoComplete="email" error={localErrors.email || errors.email}
               />
 
-              <InputField label="Email" id="email" type="email" value={data.email} onChange={(e) => setData((current) => ({ ...current, email: e.target.value }))} placeholder="Enter your email"
-                autoComplete="email" error={errors.email}
+              <InputField label="Password" id="password" type="password" value={data.password} onChange={handleChange('password')}
+                placeholder="Create a password" autoComplete="new-password" error={localErrors.password || errors.password}
               />
 
-              <InputField label="Password" id="password" type="password" value={data.password} onChange={(e) => setData((current) => ({ ...current, password: e.target.value }))}
-                placeholder="Create a password" autoComplete="new-password" error={errors.password}
-              />
-
-              <p className="-mt-3 text-xs text-text-faint">Use at least 8 characters, including uppercase, lowercase, and a number.</p>
+              <p className="-mt-3 text-xs text-text-faint">Use at least 8 characters, including uppercase, lowercase, a number, and a special character.</p>
               
 
               <InputField label="Confirm Password" id="password_confirmation" type="password" value={data.password_confirmation}
-                onChange={(e) => setData((current) => ({ ...current, password_confirmation: e.target.value }))} placeholder="Confirm your password" autoComplete="new-password" error={errors.password_confirmation}
+                onChange={handleChange('password_confirmation')} placeholder="Confirm your password" autoComplete="new-password" error={localErrors.password_confirmation || errors.password_confirmation}
               />
 
               <button type="submit" disabled={processing} className="mt-3 w-full rounded-xl bg-accent py-[15px] text-[15px] font-medium text-white transition-colors bg-purple-500 disabled:cursor-not-allowed disabled:opacity-60" >

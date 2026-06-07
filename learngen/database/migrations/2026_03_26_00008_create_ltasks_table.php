@@ -7,21 +7,23 @@ return new class extends Migration {
 
     public function up(): void
     {
-        Schema::create('tasks', function (Blueprint $table) {
-            $table->id('task_id');
+        Schema::create('leitner_tasks', function (Blueprint $table) {
+            $table->id('ltask_id');
             $table->foreignId('session_id')->constrained('study_sessions', 'session_id')->cascadeOnDelete();
-            $table->string('task_type', 50);
-            $table->text('content')->nullable();
-            $table->text('ref_text');
+            $table->foreignId('flashcard_id')->constrained('flashcards', 'card_id')->cascadeOnDelete();
+            $table->unsignedSmallInteger('box_level')->default(1);
+            $table->string('result', 50)->nullable();//correct or incorrect
             $table->unsignedInteger('order_no');
-
+            $table->timestamp('reviewed_at')->nullable();
+            
             $table->index('session_id');
+            $table->index('flashcard_id');
             $table->index(['session_id', 'order_no']);
         });
     }
 
     public function down(): void
     {
-        Schema::dropIfExists('tasks');
+        Schema::dropIfExists('leitner_tasks');
     }
 };

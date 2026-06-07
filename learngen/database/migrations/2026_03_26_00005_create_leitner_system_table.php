@@ -9,14 +9,12 @@ return new class extends Migration {
     {
         Schema::create('leitner', function (Blueprint $table) {
             $table->foreignId('session_id')->primary()->constrained('study_sessions', 'session_id')->cascadeOnDelete();
-            $table->string('question', 300);
-            $table->string('answer', 300);
-            $table->string('box_level');
+            $table->string('deck_name')->nullable();
         });
     }
 
     public function down(): void
     {
-        Schema::dropIfExists('feynman');
+        Schema::dropIfExists('leitner');
     }
 };

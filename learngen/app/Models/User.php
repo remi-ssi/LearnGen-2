@@ -25,7 +25,6 @@ class User extends Authenticatable implements MustVerifyEmail
     protected $fillable = [
         'first_name',
         'last_name',
-        'middle_name',
         'email',
         'password',
     ];
@@ -110,7 +109,6 @@ class User extends Authenticatable implements MustVerifyEmail
 
             $fullName = trim(implode(' ', array_filter([
                 $user->first_name,
-                $user->middle_name,
                 $user->last_name,
             ])));
 

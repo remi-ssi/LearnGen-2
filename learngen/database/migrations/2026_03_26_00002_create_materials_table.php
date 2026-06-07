@@ -11,8 +11,8 @@ return new class extends Migration
             $table->id('material_id');
             $table->foreignId('user_id')->constrained('users')->cascadeOnDelete();
             $table->string('title', 300);
-            $table->string('file_type', 100);
-            $table->string('file_path', 1024);
+            $table->string('file_type', 50);
+            $table->string('file_path');
             $table->timestampTz('uploaded_at')->useCurrent();
 
             $table->index('user_id');
