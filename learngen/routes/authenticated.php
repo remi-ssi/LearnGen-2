@@ -10,10 +10,8 @@ Route::middleware(['auth', 'verified', 'check.session.expiry'])->group(function 
         return Inertia::render('Dashboard');
     })->name('dashboard');
 
-    // Temporary placeholders until dedicated pages are added.
-    Route::get('/library', function () {
-        return Inertia::render('Dashboard');
-    })->name('library');
+    Route::get('/library', [SessionController::class, 'library'])->name('library');
+    Route::get('/history', [SessionController::class, 'history'])->name('history');
 
     Route::get('/sessions', function () {
         return Inertia::render('Sessions');
@@ -23,12 +21,21 @@ Route::middleware(['auth', 'verified', 'check.session.expiry'])->group(function 
         return Inertia::render('PomodoroSession');
     })->name('sessions.pomodoro');
 
+    Route::get('/sessions/pomodoro/{session}', [SessionController::class, 'showPomodoro'])
+        ->name('sessions.pomodoro.show');
+
     Route::get('/sessions/leitner', function () {
         return Inertia::render('LeitnerSession');
     })->name('sessions.leitner');
 
+    Route::get('/sessions/leitner/{session}', [SessionController::class, 'showLeitner'])
+        ->name('sessions.leitner.show');
+
     Route::post('/session/generate', [SessionController::class, 'generate'])
         ->name('session.generate');
+
+    Route::post('/session/{session}/complete', [SessionController::class, 'complete'])
+        ->name('session.complete');
 
     Route::post('/prompt/generate', [PromptController::class, 'generate'])
         ->name('prompt.generate');

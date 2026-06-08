@@ -106,7 +106,7 @@ class GeminiService
         $availableTime = $input['availableTime'] ?? '';
         $difficulty = $input['difficulty'] ?? 'medium';
         $technique = $input['technique'] ?? 'pomodoro';
-                $cardCount = max(1, (int) ($input['cardCount'] ?? 10));
+        $cardCount = max(1, (int) ($input['cardCount'] ?? 10));
         $extractedText = trim((string) ($input['extractedText'] ?? ''));
         $extractedText = mb_substr($extractedText, 0, 20000);
 
@@ -201,9 +201,24 @@ PROMPT;
             return $this->normalizeStructuredSession($input, $structured);
         }
 
+        $technique = $input['technique'] ?? 'pomodoro';
+
+        // Return technique-specific fallback structure
+        if ($technique === 'leitner') {
+            return [
+                'title' => $input['title'] ?? 'Untitled session',
+                'technique' => 'leitner',
+                'difficulty' => $input['difficulty'] ?? 'medium',
+                'overview' => $text,
+                'focusAreas' => [],
+                'cardCount' => 0,
+                'cards' => [],
+            ];
+        }
+
         return [
             'title' => $input['title'] ?? 'Untitled session',
-            'technique' => $input['technique'] ?? 'pomodoro',
+            'technique' => 'pomodoro',
             'difficulty' => $input['difficulty'] ?? 'medium',
             'overview' => $text,
             'focusAreas' => [],
@@ -313,18 +328,38 @@ PROMPT;
             return null;
         }
 
+        // First, check for top-level markdown wrapping
         if (str_starts_with($cleaned, '```')) {
             $cleaned = preg_replace('/^```(?:json)?\s*/i', '', $cleaned) ?? $cleaned;
-            $cleaned = preg_replace('/\s*```$/', '', $cleaned) ?? $cleaned;
+            $cleaned = preg_replace('/\s*```$/s', '', $cleaned) ?? $cleaned;
             $cleaned = trim($cleaned);
         }
 
+        // Try to decode the cleaned text
         $decoded = json_decode($cleaned, true);
         if (json_last_error() === JSON_ERROR_NONE && is_array($decoded)) {
+            // Check if this looks like a valid session structure
+            if ($this->isValidSessionStructure($decoded)) {
+                return $decoded;
+            }
+            
+            // If decoded successfully but has incomplete structure, 
+            // check if overview/other fields contain nested markdown-wrapped JSON
+            if (isset($decoded['overview']) && is_string($decoded['overview'])) {
+                $nestedJson = $this->extractNestedJson($decoded['overview']);
+                if ($nestedJson && $this->isValidSessionStructure($nestedJson)) {
+                    // Merge nested JSON as the primary structure, preserving non-JSON fields
+                    $nestedJson['originalOverview'] = $decoded['overview'];
+                    return $nestedJson;
+                }
+            }
+            
+            // Return the decoded structure even if incomplete
             return $decoded;
         }
 
-        if (preg_match('/\{.*\}/s', $cleaned, $matches)) {
+        // Fallback: try to extract JSON objects from the text
+        if (preg_match('/\{[^{}]*(?:\{[^{}]*\}[^{}]*)*\}/s', $cleaned, $matches)) {
             $decoded = json_decode($matches[0], true);
 
             if (json_last_error() === JSON_ERROR_NONE && is_array($decoded)) {
@@ -332,6 +367,41 @@ PROMPT;
             }
         }
 
+        return null;
+    }
+
+    protected function isValidSessionStructure(array $data): bool
+    {
+        $technique = $data['technique'] ?? null;
+        
+        if ($technique === 'leitner') {
+            return isset($data['cards']) || isset($data['flashcards']);
+        }
+        
+        if ($technique === 'pomodoro') {
+            return isset($data['phases']) || isset($data['sessions']);
+        }
+        
+        return false;
+    }
+
+    protected function extractNestedJson(string $text): ?array
+    {
+        $text = trim($text);
+        
+        // Remove markdown code fences if present
+        if (str_starts_with($text, '```')) {
+            $text = preg_replace('/^```(?:json)?\s*/i', '', $text) ?? $text;
+            $text = preg_replace('/\s*```$/s', '', $text) ?? $text;
+            $text = trim($text);
+        }
+        
+        // Try to decode the extracted text
+        $decoded = json_decode($text, true);
+        if (json_last_error() === JSON_ERROR_NONE && is_array($decoded)) {
+            return $decoded;
+        }
+        
         return null;
     }
 }

@@ -76,7 +76,11 @@ function normalizeSession(plan) {
     };
 }
 
-function loadSessionPlan() {
+function loadSessionPlan(serverPlan = null) {
+    if (serverPlan && Object.keys(serverPlan).length > 0) {
+        return normalizeSession(serverPlan);
+    }
+
     if (typeof window === 'undefined') {
         return DEFAULT_SESSION;
     }
@@ -129,12 +133,14 @@ function getNextReviewTurn(cards, reviewTurn) {
     return Math.min(...upcomingTurns);
 }
 
-export default function LeitnerSession() {
+export default function LeitnerSession({ sessionPlan: initialSessionPlan = null, sessionRecord = null }) {
     const [revealed, setRevealed] = useState(false);
     const [reviewTurn, setReviewTurn] = useState(0);
-    const [sessionPlan] = useState(loadSessionPlan);
+    const [sessionPlan] = useState(() => loadSessionPlan(initialSessionPlan));
     const [cards, setCards] = useState(sessionPlan.cards);
     const [showHow, setShowHow] = useState(false);
+    const [isCompleting, setIsCompleting] = useState(false);
+    const [isCompleted, setIsCompleted] = useState(false);
 
     const currentCard = getCurrentCard(cards, reviewTurn);
     const boxes = getBoxSummary(cards);
@@ -144,12 +150,44 @@ export default function LeitnerSession() {
     const dueCount = cards.filter((card) => card.nextReviewTurn <= reviewTurn).length;
     const progressPct = totalCards > 0 ? Math.round((totalMastered / totalCards) * 100) : 0;
 
+    // Extract session ID from session record
+    const sessionId = sessionRecord?.id;
+
     useEffect(() => {
         if (!currentCard && cards.length > 0) {
             setReviewTurn(getNextReviewTurn(cards, reviewTurn));
             setRevealed(false);
         }
     }, [cards, currentCard, reviewTurn]);
+
+    const handleCompleteSession = async () => {
+        if (!sessionId) {
+            alert('Session ID not found');
+            return;
+        }
+
+        setIsCompleting(true);
+        try {
+            const response = await fetch(route('session.complete', { session: sessionId }), {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'X-CSRF-Token': document.querySelector('meta[name="csrf-token"]')?.content,
+                },
+            });
+
+            if (!response.ok) {
+                throw new Error('Failed to complete session');
+            }
+
+            setIsCompleted(true);
+        } catch (error) {
+            console.error('Error completing session:', error);
+            alert('Failed to complete session');
+        } finally {
+            setIsCompleting(false);
+        }
+    };
 
     const handleAnswer = (result) => {
         if (!currentCard) {
@@ -177,6 +215,57 @@ export default function LeitnerSession() {
         setReviewTurn((turn) => turn + 1);
     };
 
+    if (isCompleted) {
+        return (
+            <AuthenticatedLayout>
+                <Head title="Session Completed" />
+
+                <div className="min-h-screen bg-gradient-to-br from-[#f3eeff] via-[#fbf8ff] to-[#f7f2ff] px-8 py-10 flex items-center justify-center">
+                    <div className="mx-auto max-w-2xl">
+                        <div className="rounded-3xl border border-green-100 bg-white p-12 text-center shadow-lg">
+                            <div className="mb-6 flex justify-center">
+                                <div className="flex h-24 w-24 items-center justify-center rounded-full bg-green-50 border-4 border-green-400">
+                                    <svg className="h-12 w-12 text-green-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
+                                    </svg>
+                                </div>
+                            </div>
+
+                            <h1 className="text-4xl font-bold text-gray-900 mb-2">Session Completed!</h1>
+                            <p className="text-lg text-gray-600 mb-4">Great work! You've completed your Leitner session.</p>
+
+                            <div className="mb-8 space-y-3 rounded-2xl border border-purple-100 bg-purple-50 p-6">
+                                <div className="flex justify-between">
+                                    <span className="text-gray-600">Cards Mastered (Box 4)</span>
+                                    <span className="font-bold text-purple-700">{totalMastered} / {totalCards}</span>
+                                </div>
+                                <div className="flex justify-between">
+                                    <span className="text-gray-600">Progress</span>
+                                    <span className="font-bold text-purple-700">{progressPct}%</span>
+                                </div>
+                            </div>
+
+                            <div className="flex gap-3">
+                                <Link
+                                    href={route('sessions')}
+                                    className="flex-1 rounded-full border border-purple-200 bg-white px-6 py-3 text-lg font-semibold text-purple-700 transition hover:bg-purple-50"
+                                >
+                                    Back to Sessions
+                                </Link>
+                                <Link
+                                    href={route('sessions.leitner.show', { session: sessionId })}
+                                    className="flex-1 rounded-full bg-purple-600 px-6 py-3 text-lg font-semibold text-white transition hover:bg-purple-700"
+                                >
+                                    Review Session
+                                </Link>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </AuthenticatedLayout>
+        );
+    }
+
     return (
         <AuthenticatedLayout>
             <Head title={sessionPlan.title} />
@@ -192,9 +281,10 @@ export default function LeitnerSession() {
                             <h1 className="mt-1 text-4xl font-extrabold tracking-tight text-gray-900">
                                 {sessionPlan.title}
                             </h1>
+                            {/*
                             <p className="mt-1 max-w-2xl text-sm italic text-gray-400">
                                 {sessionPlan.overview}
-                            </p>
+                            </p>*/}
                         </div>
 
                         <div className="flex items-center gap-5 flex-wrap">
@@ -329,6 +419,13 @@ export default function LeitnerSession() {
                                 >
                                     Back to Sessions
                                 </Link>
+                                                            <button
+                                                                onClick={handleCompleteSession}
+                                                                disabled={isCompleting}
+                                                                className="rounded-full bg-green-600 px-8 py-2.5 text-sm font-semibold text-white transition hover:bg-green-700 disabled:opacity-50"
+                                                            >
+                                                                {isCompleting ? 'Completing...' : 'Complete Session'}
+                                                            </button>
                             </div>
                         </div>
                     )}

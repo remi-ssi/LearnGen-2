@@ -100,6 +100,10 @@ export default function Sessions() {
     const handleSubmit = (e) => {
         e.preventDefault();
 
+        if (isLoading) {
+            return;
+        }
+
         // Client-side validation
         const nextErrors = {};
         if (!formData.title || formData.title.trim() === '') {
@@ -129,7 +133,7 @@ export default function Sessions() {
 
         setErrors({});
         setIsLoading(true);
-        setProgressMessage('Starting upload...');
+        setProgressMessage('Uploading file, extracting text, and generating your session. Please wait...');
         setExtractedText('');
         setGeneratedPrompt('');
 
@@ -151,7 +155,7 @@ export default function Sessions() {
             onUploadProgress: (progressEvent) => {
                 if (progressEvent.total) {
                     const percentage = Math.round((progressEvent.loaded * 100) / progressEvent.total);
-                    setProgressMessage(`Uploading: ${percentage}%`);
+                    setProgressMessage(`Uploading file: ${percentage}%`);
                 }
             },
         })
@@ -159,19 +163,32 @@ export default function Sessions() {
                 const responseData = response?.data?.data ?? {};
                 const returnedText = responseData?.extractedText ?? '';
                 const sessionData = responseData?.session ?? null;
+                const redirectUrl = responseData?.redirectUrl;
+
+                if (!sessionData) {
+                    setErrors({ general: 'Session data not received from server. Please try again.' });
+                    setProgressMessage('');
+                    return;
+                }
 
                 setProgressMessage(sessionData ? 'Study session generated successfully.' : 'Text extracted successfully.');
                 setExtractedText(returnedText);
                 setGeneratedPrompt(responseData?.prompt ?? '');
 
-                if (formData.technique === 'pomodoro' && sessionData?.sessions?.length) {
-                    window.sessionStorage.setItem(GENERATED_POMODORO_SESSION_KEY, JSON.stringify(sessionData));
-                    window.location.assign(route('sessions.pomodoro'));
-                }
-
-                if (formData.technique === 'leitner' && sessionData) {
-                    window.sessionStorage.setItem(GENERATED_LEITNER_SESSION_KEY, JSON.stringify(sessionData));
-                    window.location.assign(route('sessions.leitner'));
+                if (formData.technique === 'pomodoro') {
+                    if (sessionData?.sessions?.length || sessionData?.phases?.length) {
+                        window.sessionStorage.setItem(GENERATED_POMODORO_SESSION_KEY, JSON.stringify(sessionData));
+                        window.location.assign(redirectUrl ?? route('sessions.pomodoro'));
+                    } else {
+                        setErrors({ general: 'Invalid Pomodoro session data. Please try again.' });
+                    }
+                } else if (formData.technique === 'leitner') {
+                    if (sessionData?.cards && sessionData.cards.length > 0) {
+                        window.sessionStorage.setItem(GENERATED_LEITNER_SESSION_KEY, JSON.stringify(sessionData));
+                        window.location.assign(redirectUrl ?? route('sessions.leitner'));
+                    } else {
+                        setErrors({ general: 'No flashcards generated. Please try again with different settings.' });
+                    }
                 }
             })
             .catch((error) => {
@@ -195,13 +212,13 @@ export default function Sessions() {
         <AuthenticatedLayout>
             <Head title="Sessions" />
 
-            <div className="min-h-screen bg-[#f8f4ff]">
+            <div className="min-h-screen bg-[#f8f4ff] font-sans">
 
-                <div className="sticky top-0 z-10 bg-[#f8f4ff]/80 backdrop-blur-md border-b border-brand-pale/40 px-8 py-4">
-                    <div className="max-w-screen-xl mx-auto flex items-center justify-between">
+                <div className="sticky top-0 z-10 bg-[#f8f4ff]/80 backdrop-blur-md border-b border-brand-pale/40 px-6 md:px-8 py-4">
+                    <div className="max-w-screen-xl mx-auto flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
                         <div className="fade-up">
                             <p className="section-label">Sessions</p>
-                            <h1 className="font-display text-3xl font-semibold text-brand-mid mt-0.5">
+                            <h1 className="font-sans text-3xl font-semibold text-brand-mid mt-0.5">
                                 Your Sessions
                             </h1>
                             <p className="mt-1 text-sm text-brand-accent/60">
@@ -209,7 +226,7 @@ export default function Sessions() {
                             </p>
                         </div>
 
-                        <div className="flex items-center gap-2">
+                        <div className="flex items-center gap-2 w-full sm:w-auto">
                             <Link
                                 href={route('sessions.pomodoro')}
                                 className="rounded-xl border border-brand-pale/60 bg-white px-4 py-2 text-sm font-medium text-brand-mid transition-all hover:border-brand-accent/40 hover:text-brand-accent"
@@ -235,7 +252,7 @@ export default function Sessions() {
                     </div>
                 </div>
 
-                <div className="max-w-screen-xl mx-auto px-8 py-8 space-y-6">
+                <div className="max-w-screen-xl mx-auto px-6 md:px-8 py-8 space-y-6">
                     {/* search + filter row */}
                     <div className="flex flex-col sm:flex-row gap-3 fade-up delay-100">
                         <div className="flex-1 relative">
@@ -286,7 +303,7 @@ export default function Sessions() {
                         <div className="w-20 h-20 rounded-2xl bg-brand-pale/30 border border-brand-pale/50 flex items-center justify-center mb-6 shadow-sm">
                             <span className="text-4xl">📚</span>
                         </div>
-                        <h3 className="font-display text-2xl font-semibold text-brand-mid mb-2">No sessions yet</h3>
+                        <h3 className="font-sans text-2xl font-semibold text-brand-mid mb-2">No sessions yet</h3>
                         <p className="text-sm text-brand-accent/50 max-w-sm mb-8">Start a session to view its report. Your learning history will appear here.</p>
                         <button
                             onClick={openModal}
@@ -301,24 +318,25 @@ export default function Sessions() {
             {/* FAB */}
             <button
                 onClick={openModal}
-                className="fixed bottom-6 right-6 flex h-12 w-12 items-center justify-center rounded-full bg-brand-accent text-white shadow-lg shadow-brand-accent/30
-                    hover:-translate-y-1 hover:shadow-brand-accent/40 hover:shadow-xl transition-all duration-200"
+                disabled={isLoading}
+                className={`fixed bottom-6 right-6 flex h-12 w-12 items-center justify-center rounded-full bg-brand-accent text-white shadow-lg shadow-brand-accent/30
+                    hover:-translate-y-1 hover:shadow-brand-accent/40 hover:shadow-xl transition-all duration-200 ${isLoading ? 'cursor-not-allowed opacity-70 hover:translate-y-0' : ''}`}
             >
                 <Plus className="h-5 w-5" />
             </button>
 
             {/* Modal */}
-            <Modal show={showModal} onClose={closeModal} maxWidth="lg">
-                <div className="p-6 max-h-[85vh] overflow-y-auto">
-                    <div className="max-w-xl mx-auto">
+            <Modal show={showModal} onClose={closeModal} maxWidth="md">
+                <div className="p-6 sm:p-8 max-h-[85vh] overflow-y-auto rounded-3xl bg-white">
+                    <div className="max-w-lg mx-auto">
 
                         {/* Header */}
-                        <div className="flex items-center justify-between mb-6">
+                        <div className="flex items-center justify-between mb-8">
                             <div>
-                                <h2 className="font-display text-2xl font-semibold text-secondary">
+                                <h2 className="font-sans text-2xl font-semibold text-secondary">
                                     Generate New Session
                                 </h2>
-                                <p className="text-xs text-[#9B6FD4] mt-0.5">Fill in the details below to create your session.</p>
+                                <p className="text-sm text-brand-accent/60 mt-1">Fill in the details below to create your session.</p>
                             </div>
                             <button
                                 onClick={closeModal}
@@ -342,10 +360,27 @@ export default function Sessions() {
                                     value={formData.title}
                                     onChange={handleInputChange}
                                     placeholder="e.g. Data Analytics Chapter 3"
-                                    className="w-full px-4 py-2.5 bg-white border border-brand-pale/60 text-[#5a3585] rounded-xl placeholder:text-brand-accent/30 text-sm
+                                    className="w-full px-5 py-3 bg-white border border-brand-pale/60 text-[#5a3585] rounded-2xl placeholder:text-brand-accent/30 text-sm
                                         focus:outline-none focus:border-[#432866] focus:ring-1 focus:ring-brand-pale/20 transition-all" required
                                 />
                                 {errors.title && <p className="mt-2 text-xs text-red-500">{errors.title}</p>}
+                            </div>
+
+                            {/* Study Technique */}
+                            <div>
+                                <label className="block text-xs font-normal uppercase tracking-widest text-[#5a3585] mb-2">
+                                    Study Technique
+                                </label>
+                                <select
+                                    name="technique"
+                                    value={formData.technique}
+                                    onChange={handleInputChange}
+                                    className="w-full px-5 py-3 bg-white border border-brand-pale/60 text-[#9B6FD4] rounded-2xl
+                                        text-sm focus:outline-none focus:border-[#432866] focus:ring-1 focus:ring-brand-pale/20 transition-all"
+                                >
+                                    <option value="pomodoro">Pomodoro Technique</option>
+                                    <option value="leitner">Leitner System</option>
+                                </select>
                             </div>
 
                             {/* Available Time */}
@@ -360,7 +395,7 @@ export default function Sessions() {
                                     onChange={handleInputChange}
                                     placeholder="60"
                                     min="10"
-                                    className="w-full px-4 py-2.5 bg-white border border-brand-pale/60 text-[#5a3585] rounded-xl
+                                    className="w-full px-5 py-3 bg-white border border-brand-pale/60 text-[#5a3585] rounded-2xl
                                         placeholder:text-brand-accent/30 text-sm focus:outline-none focus:border-[#432866] focus:ring-1 focus:ring-brand-pale/20 transition-all"
                                     required
                                 />
@@ -376,7 +411,7 @@ export default function Sessions() {
                                     {['easy', 'medium', 'hard'].map((level) => (
                                         <label
                                             key={level}
-                                            className={`flex items-center justify-center py-2.5 rounded-xl border cursor-pointer text-sm font-medium transition-all capitalize
+                                            className={`flex items-center justify-center py-3 rounded-2xl border cursor-pointer text-sm font-medium transition-all capitalize
                                                 ${formData.difficulty === level
                                                     ? 'border-[#9B6FD4] bg-[#E0C8FF]/60 text-[#5a3585]'
                                                     : 'border-brand-pale/50 text-[#9B6FD4] hover:border-brand-accent/40 hover:text-brand-accent/70'
@@ -396,31 +431,13 @@ export default function Sessions() {
                                 </div>
                             </div>
 
-                            {/* Study Technique */}
-                            <div>
-                                <label className="block text-xs font-normal uppercase tracking-widest text-[#5a3585] mb-2">
-                                    Study Technique
-                                </label>
-                                <select
-                                    name="technique"
-                                    value={formData.technique}
-                                    onChange={handleInputChange}
-                                    className="w-full px-4 py-2.5 bg-white border border-brand-pale/60 text-[#9B6FD4] rounded-xl
-                                        text-sm focus:outline-none focus:border-[#432866] focus:ring-1 focus:ring-brand-pale/20 transition-all"
-                                >
-                                    <option value="pomodoro">Pomodoro Technique</option>
-                                    <option value="leitner">Leitner System</option>
-                                </select>
-                            </div>
-
+                            
                             {/* Leitner Card Count — only shown when technique is leitner */}
                             {formData.technique === 'leitner' && (
-                                <div className="rounded-xl border border-[#E0C8FF] bg-[#faf7ff] p-4 space-y-3">
+                                <div className="rounded-xl border border-[#E0C8FF] bg-[#faf7ff] p-5 space-y-3">
                                     <div className="flex items-center justify-between">
-                                        <label className="block text-xs font-normal uppercase tracking-widest text-[#5a3585]">
-                                            Number of Cards
-                                        </label>
-                                        <span className="text-sm font-semibold text-[#432866] bg-[#E0C8FF]/70 px-3 py-0.5 rounded-lg">
+                                        <label className="block text-xs font-normal uppercase tracking-widest text-[#5a3585]">Number of Cards</label>
+                                        <span className="text-sm font-semibold text-[#432866] bg-[#E0C8FF]/70 px-4 py-2 rounded-lg">
                                             {formData.cardCount} / 70
                                         </span>
                                     </div>
@@ -493,7 +510,7 @@ export default function Sessions() {
                                     )}
 
                                     {fileName && (
-                                        <div className="mt-4 flex items-center justify-between bg-white border border-brand-pale/60 rounded-xl px-4 py-3">
+                                        <div className="mt-4 flex items-center justify-between bg-white border border-brand-pale/60 rounded-xl px-5 py-4">
                                             <p className="text-sm font-medium text-[#5a3585] truncate pr-4">
                                                 ✓ {fileName}
                                             </p>
@@ -517,31 +534,13 @@ export default function Sessions() {
                                 <p className="text-sm text-red-500">{errors.general}</p>
                             )}
 
-                            {/*extracted text*/}
-                            {extractedText && (
-                                <div className="rounded-xl border border-brand-pale/60 bg-white p-4">
-                                    <p className="text-xs font-normal uppercase tracking-widest text-[#5a3585] mb-2">Extracted Text</p>
-                                    <p className="text-sm text-[#5a3585] max-h-40 overflow-y-auto whitespace-pre-wrap">
-                                        {extractedText}
-                                    </p>
-                                </div>
-                            )}
-
-                            {generatedPrompt && (
-                                <div className="rounded-xl border border-brand-pale/60 bg-[#faf7ff] p-4">
-                                    <p className="text-xs font-normal uppercase tracking-widest text-[#5a3585] mb-2">Generated Study Session</p>
-                                    <p className="text-sm text-[#5a3585] max-h-56 overflow-y-auto whitespace-pre-wrap">
-                                        {generatedPrompt}
-                                    </p>
-                                </div>
-                            )}
-
+                            
                             {/* Submit Buttons */}
                             <div className="flex justify-end gap-3 pt-4">
                                 <button
                                     type="button"
                                     onClick={closeModal}
-                                    className="px-5 py-2.5 text-sm text-gray-500 hover:bg-red-100 hover:text-red-500 rounded-xl transition-all"
+                                    className="px-5 py-3 text-sm text-gray-500 hover:bg-red-100 hover:text-red-500 rounded-2xl transition-all"
                                 >
                                     Cancel
                                 </button>
@@ -550,7 +549,8 @@ export default function Sessions() {
                                 <button
                                     type="submit"
                                     disabled={isLoading}
-                                    className={`px-6 py-2.5 text-white text-sm font-medium rounded-xl transition-all shadow-sm 
+                                    aria-busy={isLoading}
+                                    className={`px-6 py-3 text-white text-sm font-medium rounded-2xl transition-all shadow-sm 
                                         ${isLoading ? 'bg-gray-400 cursor-not-allowed' : 'bg-overlay hover:bg-brand-overlay'}`}
                                 >
                                     {isLoading ? (
@@ -559,14 +559,16 @@ export default function Sessions() {
                                                 <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" fill="none" />
                                                 <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v4a4 4 0 00-4 4H4z" />
                                             </svg>
-                                            Processing...
+                                            Generating session...
                                         </span>
                                     ) : 'Generate Session'}
                                 </button>
                             </div>
 
                             {isLoading && (
-                                <p className="text-center text-sm text-brand-accent/80 mt-2">{progressMessage}</p>
+                                <div className="rounded-2xl border border-brand-pale/50 bg-brand-pale/10 px-4 py-3 text-center text-sm text-brand-accent/80 mt-2">
+                                    {progressMessage}
+                                </div>
                             )}
                         </form>
                     </div>

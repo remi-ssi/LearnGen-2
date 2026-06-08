@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react';
 import { Link, usePage, router } from '@inertiajs/react';
 import { CubeLogoSmall } from '@/Components/ApplicationLogo';
-import {HomeIcon, BookOpenIcon, ClipboardListIcon, UserIcon, SettingsIcon, LogOutIcon, MenuIcon, XIcon, ChevronDownIcon,} from 'lucide-react';
+import {HomeIcon, BookOpenIcon, ClipboardListIcon,  UserIcon, SettingsIcon, LogOutIcon, MenuIcon, XIcon, ChevronDownIcon,} from 'lucide-react';
 
 const navItems = [
     { label: 'Home', href: route('dashboard', undefined, false), icon: HomeIcon },

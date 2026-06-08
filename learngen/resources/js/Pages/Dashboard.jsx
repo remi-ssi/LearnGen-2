@@ -1,4 +1,4 @@
-import { Head } from '@inertiajs/react';
+import { Head, Link } from '@inertiajs/react';
 import { useState } from 'react';
 import AuthenticatedLayout from '@/Components/AuthenticatedLayout';
 import {
@@ -72,7 +72,7 @@ function StatCard({ icon: Icon, label, value, sub }) {
                 <Icon className="h-5 w-5 text-brand-accent" />
             </div>
             <p className="text-[10px] font-semibold uppercase tracking-widest text-brand-accent/60">{label}</p>
-            <p className="mt-1 text-2xl font-bold tracking-tight text-brand-mid font-display">{value}</p>
+            <p className="mt-1 text-xl font-bold tracking-tight text-brand-mid font-family font-family">{value}</p>
             <p className="mt-0.5 text-xs text-brand-accent/50">{sub}</p>
         </div>
     );
@@ -118,7 +118,7 @@ export default function Dashboard() {
                             <div className="flex items-end justify-between fade-up">
                             <div>
                                 <p className="section-label">Overview</p>
-                                <h1 className="font-display text-4xl font-semibold text-brand-mid mt-1 text-[#5a3585]">
+                                <h1 className="text-4xl font-semibold text-brand-mid mt-1 text-[#5a3585] font-family">
                                     Welcome back!
                                 </h1>
                                 <p className="mt-1.5 text-sm text-brand-accent/60">
@@ -136,7 +136,7 @@ export default function Dashboard() {
 
                         <div className="hidden md:block text-right fade-up delay-100">
                                 <p className="text-[10px] uppercase tracking-widest text-brand-accent/40 font-semibold">Week of</p>
-                                <p className="font-display text-xl font-semibold text-brand-accent mt-0.5">9 – 15 Mar</p>
+                                <p className="font-family text-xl font-semibold text-brand-accent mt-0.5">9 – 15 Mar</p>
                         </div>
 
                         {/* ── Main grid: chart + sidebar ── */}
@@ -210,9 +210,9 @@ export default function Dashboard() {
                         <div className="bg-white rounded-2xl border border-brand-pale/50 shadow-sm p-6 fade-up delay-300">
                             <div className="flex items-center justify-between mb-4">
                                 <h2 className="text-base font-semibold text-brand-mid">Recent Sessions</h2>
-                                <button className="text-xs text-brand-accent/60 hover:text-brand-accent transition-colors font-medium">
+                                <Link href={route('history')} className="text-xs text-brand-accent/60 hover:text-brand-accent transition-colors font-medium">
                                     View all →
-                                </button>
+                                </Link>
                             </div>
                             <div>
                                 {recentSessions.map((s, i) => (
@@ -225,11 +225,11 @@ export default function Dashboard() {
                 </div>
 
                 {/* ── FAB ── */}
-                <button className="fixed bottom-6 right-6 flex h-12 w-12 items-center justify-center rounded-full
+                <Link href={route('sessions')} className="fixed bottom-6 right-6 flex h-12 w-12 items-center justify-center rounded-full
                     bg-brand-accent text-white shadow-lg shadow-brand-accent/30
                     hover:-translate-y-1 hover:shadow-brand-accent/40 hover:shadow-xl transition-all duration-200">
                     <PlusIcon className="h-5 w-5" />
-                </button>
+                </Link>
 
             </AuthenticatedLayout>
         </>

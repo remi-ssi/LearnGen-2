@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import AuthenticatedLayout from '@/Components/AuthenticatedLayout';
+import { usePage } from '@inertiajs/react';
 import { Head } from '@inertiajs/react';
 
 const GENERATED_POMODORO_SESSION_KEY = 'learngen.generatedPomodoroSession';
@@ -199,7 +200,11 @@ function normalizeSessionPlan(plan) {
     };
 }
 
-function loadSessionPlan() {
+function loadSessionPlan(serverPlan = null) {
+    if (serverPlan && Object.keys(serverPlan).length > 0) {
+        return normalizeSessionPlan(serverPlan);
+    }
+
     if (typeof window === 'undefined') {
         return DEFAULT_SESSION_PLAN;
     }
@@ -259,19 +264,32 @@ function PhaseContent({ phase }) {
     );
 }
 
-export default function PomodoroSession() {
-    const [sessionPlan] = useState(loadSessionPlan);
+export default function PomodoroSession({ sessionPlan: initialSessionPlan = null }) {
+    export default function PomodoroSession({ sessionPlan: initialSessionPlan = null, sessionRecord: initialSessionRecord = null }) {
+    const [sessionPlan] = useState(() => loadSessionPlan(initialSessionPlan));
     const phases = sessionPlan.phases;
     const [currentPhaseIndex, setCurrentPhaseIndex] = useState(0);
     const [secondsLeft, setSecondsLeft] = useState(() => Math.max(1, phases[0]?.duration ?? 25) * 60);
     const [isRunning, setIsRunning] = useState(false);
     const intervalRef = useRef(null);
+    const [isCompleting, setIsCompleting] = useState(false);
+    const [isCompleted, setIsCompleted] = useState(false);
+    const { url } = usePage();
 
     const currentPhase = phases[currentPhaseIndex] ?? phases[0];
     const nextPhase = phases[currentPhaseIndex + 1] ?? null;
     const currentTimerLabel = currentPhase?.type === 'break'
         ? `Break ${Math.floor(currentPhaseIndex / 2) + 1}`
         : `Task ${Math.floor(currentPhaseIndex / 2) + 1}`;
+
+    // Extract session ID from URL or session record
+    const sessionId = initialSessionRecord?.id || (url.match(/\/sessions\/pomodoro\/(\d+)/) || [])[1];
+
+    // Calculate progress based on current phase
+    const totalSeconds = phases.reduce((sum, phase) => sum + (phase.duration * 60), 0);
+    const elapsedSeconds = phases.slice(0, currentPhaseIndex).reduce((sum, phase) => sum + (phase.duration * 60), 0) + (Math.max(1, currentPhase?.duration ?? 25) * 60 - secondsLeft);
+    const progressPct = totalSeconds > 0 ? Math.round((elapsedSeconds / totalSeconds) * 100) : 0;
+    const isSessionComplete = currentPhaseIndex >= phases.length && secondsLeft <= 0;
 
     useEffect(() => {
         setSecondsLeft(Math.max(1, currentPhase?.duration ?? 25) * 60);
@@ -295,6 +313,8 @@ export default function PomodoroSession() {
 
                     clearInterval(intervalRef.current);
                     setIsRunning(false);
+                                        // Auto-complete session when all phases are done
+                                        handleCompleteSession();
                     return 0;
                 }
 
@@ -330,6 +350,88 @@ export default function PomodoroSession() {
         }
 
         return 'upcoming';
+
+        const handleCompleteSession = async () => {
+            if (!sessionId || isCompleting) {
+                return;
+            }
+
+            setIsCompleting(true);
+            try {
+                const response = await fetch(route('session.complete', { session: sessionId }), {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'X-CSRF-Token': document.querySelector('meta[name="csrf-token"]')?.content,
+                    },
+                });
+
+                if (!response.ok) {
+                    throw new Error('Failed to complete session');
+                }
+
+                setIsCompleted(true);
+            } catch (error) {
+                console.error('Error completing session:', error);
+                alert('Failed to complete session');
+                setIsCompleting(false);
+            }
+        };
+
+        if (isCompleted) {
+            return (
+                <AuthenticatedLayout>
+                    <Head title="Session Completed" />
+
+                    <div className="min-h-screen bg-gradient-to-br from-[#f3eeff] via-[#fbf8ff] to-[#f7f2ff] px-8 py-10 flex items-center justify-center">
+                        <div className="mx-auto max-w-2xl">
+                            <div className="rounded-3xl border border-green-100 bg-white p-12 text-center shadow-lg">
+                                <div className="mb-6 flex justify-center">
+                                    <div className="flex h-24 w-24 items-center justify-center rounded-full bg-green-50 border-4 border-green-400">
+                                        <svg className="h-12 w-12 text-green-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
+                                        </svg>
+                                    </div>
+                                </div>
+
+                                <h1 className="text-4xl font-bold text-gray-900 mb-2">Pomodoro Session Completed!</h1>
+                                <p className="text-lg text-gray-600 mb-4">Excellent work! You've completed all phases of your Pomodoro session.</p>
+
+                                <div className="mb-8 space-y-3 rounded-2xl border border-purple-100 bg-purple-50 p-6">
+                                    <div className="flex justify-between">
+                                        <span className="text-gray-600">Total Duration</span>
+                                        <span className="font-bold text-purple-700">{sessionPlan.totalDuration} minutes</span>
+                                    </div>
+                                    <div className="flex justify-between">
+                                        <span className="text-gray-600">Phases Completed</span>
+                                        <span className="font-bold text-purple-700">{phases.length}</span>
+                                    </div>
+                                    <div className="flex justify-between">
+                                        <span className="text-gray-600">Progress</span>
+                                        <span className="font-bold text-purple-700">100%</span>
+                                    </div>
+                                </div>
+
+                                <div className="flex gap-3">
+                                    <Link
+                                        href={route('sessions')}
+                                        className="flex-1 rounded-full border border-purple-200 bg-white px-6 py-3 text-lg font-semibold text-purple-700 transition hover:bg-purple-50"
+                                    >
+                                        Back to Sessions
+                                    </Link>
+                                    <Link
+                                        href={route('sessions.pomodoro.show', { session: sessionId })}
+                                        className="flex-1 rounded-full bg-purple-600 px-6 py-3 text-lg font-semibold text-white transition hover:bg-purple-700"
+                                    >
+                                        Review Session
+                                    </Link>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </AuthenticatedLayout>
+            );
+        }
     };
 
     return (
@@ -348,6 +450,32 @@ export default function PomodoroSession() {
                             </h1>
                             <p className="mt-2 max-w-2xl text-sm text-gray-500">
                                 {sessionPlan.overview}
+
+                                                        <div className="mt-4 flex justify-between items-center max-w-2xl">
+                                                            <div>
+                                                                {sessionPlan.focusAreas.length > 0 && (
+                                                                    <div className="flex flex-wrap gap-2">
+                                                                        {sessionPlan.focusAreas.map((area) => (
+                                                                            <span key={area} className="rounded-full border border-purple-200 bg-white px-3 py-1 text-xs font-medium text-purple-600 shadow-sm">
+                                                                                {area}
+                                                                            </span>
+                                                                        ))}
+                                                                    </div>
+                                                                )}
+                                                            </div>
+                                                            <div className="w-48">
+                                                                <div className="flex justify-between text-xs font-semibold text-gray-700 mb-1">
+                                                                    <span>Overall Progress</span>
+                                                                    <span className="text-purple-600">{progressPct}%</span>
+                                                                </div>
+                                                                <div className="h-2 w-full overflow-hidden rounded-full bg-purple-100">
+                                                                    <div
+                                                                        className="h-full rounded-full bg-purple-600 transition-all duration-500"
+                                                                        style={{ width: `${progressPct}%` }}
+                                                                    />
+                                                                </div>
+                                                            </div>
+                                                        </div>
                             </p>
                             {sessionPlan.focusAreas.length > 0 && (
                                 <div className="mt-4 flex flex-wrap gap-2">
