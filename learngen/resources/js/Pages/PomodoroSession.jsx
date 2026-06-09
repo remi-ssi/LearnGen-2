@@ -1,6 +1,6 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, useCallback } from 'react';
 import AuthenticatedLayout from '@/Components/AuthenticatedLayout';
-import { usePage } from '@inertiajs/react';
+import { usePage, router } from '@inertiajs/react';
 import { Head, Link } from '@inertiajs/react';
 import axios from 'axios';
 
@@ -361,6 +361,79 @@ export default function PomodoroSession({ sessionPlan: initialSessionPlan = null
         return () => clearInterval(intervalRef.current);
     }, [isRunning, phases]);
 
+    // ── Refs that always hold latest values for use inside callbacks/events ────
+    const currentPhaseIndexRef = useRef(currentPhaseIndex);
+    const secondsLeftRef = useRef(secondsLeft);
+    useEffect(() => { currentPhaseIndexRef.current = currentPhaseIndex; }, [currentPhaseIndex]);
+    useEffect(() => { secondsLeftRef.current = secondsLeft; }, [secondsLeft]);
+
+    // ── Core save helper (returns a promise) ────────────────────────────────
+    const saveProgress = useCallback(() => {
+        if (!sessionId || isViewOnly) return Promise.resolve();
+        return axios.post(route('session.pomodoro.saveProgress', { session: sessionId }), {
+            currentPhaseIndex: currentPhaseIndexRef.current,
+            secondsLeft: secondsLeftRef.current,
+        }).catch((e) => console.warn('Auto-save failed', e));
+    }, [sessionId, isViewOnly]);
+
+    // ── Beacon save (for beforeunload – fire-and-forget via fetch keepalive) ─
+    const beaconSave = useCallback(() => {
+        if (!sessionId || isViewOnly) return;
+        const url = route('session.pomodoro.saveProgress', { session: sessionId });
+        const body = JSON.stringify({
+            currentPhaseIndex: currentPhaseIndexRef.current,
+            secondsLeft: secondsLeftRef.current,
+        });
+        // fetch with keepalive works during page unload and supports headers for CSRF
+        const getCookie = (name) => {
+            const match = document.cookie.match(new RegExp('(^|;\\s*)' + name + '=([^;]*)'));
+            return match ? decodeURIComponent(match[2]) : null;
+        };
+        const csrfToken = getCookie('XSRF-TOKEN') ?? '';
+        try {
+            fetch(url, {
+                method: 'POST',
+                keepalive: true,
+                headers: {
+                    'Content-Type': 'application/json',
+                    'X-Requested-With': 'XMLHttpRequest',
+                    'X-XSRF-TOKEN': csrfToken,
+                },
+                body,
+            }).catch(() => {});
+        } catch (_) {}
+    }, [sessionId, isViewOnly]);
+
+    // ── Auto-save every 30 seconds while the timer is running ───────────────
+    useEffect(() => {
+        if (!sessionId || isViewOnly) return;
+        const id = setInterval(() => { saveProgress(); }, 30_000);
+        return () => clearInterval(id);
+    }, [sessionId, isViewOnly, saveProgress]);
+
+    // ── Save when tab is hidden (user switches away) ─────────────────────────
+    useEffect(() => {
+        if (!sessionId || isViewOnly) return;
+        const handler = () => { if (document.visibilityState === 'hidden') saveProgress(); };
+        document.addEventListener('visibilitychange', handler);
+        return () => document.removeEventListener('visibilitychange', handler);
+    }, [sessionId, isViewOnly, saveProgress]);
+
+    // ── Save before the browser unloads (back/forward/close/refresh) ─────────
+    useEffect(() => {
+        if (!sessionId || isViewOnly) return;
+        const handler = () => beaconSave();
+        window.addEventListener('beforeunload', handler);
+        return () => window.removeEventListener('beforeunload', handler);
+    }, [sessionId, isViewOnly, beaconSave]);
+
+    // ── Save before Inertia navigates away (link clicks inside the SPA) ──────
+    useEffect(() => {
+        if (!sessionId || isViewOnly) return;
+        const removeListener = router.on('before', () => { saveProgress(); });
+        return removeListener;
+    }, [sessionId, isViewOnly, saveProgress]);
+
     const handleStartPause = () => {
         setIsRunning((value) => !value);
     };
@@ -387,10 +460,7 @@ export default function PomodoroSession({ sessionPlan: initialSessionPlan = null
         setIsExiting(true);
         setIsRunning(false);
         try {
-            await axios.post(route('session.pomodoro.saveProgress', { session: sessionId }), {
-                currentPhaseIndex,
-                secondsLeft
-            });
+            await saveProgress();
             window.location.href = exitHref;
         } catch (e) {
             console.error('Failed to save progress', e);

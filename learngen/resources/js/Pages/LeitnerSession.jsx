@@ -1,6 +1,6 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, useCallback } from 'react';
 import AuthenticatedLayout from '@/Components/AuthenticatedLayout';
-import { Head, Link, usePage } from '@inertiajs/react';
+import { Head, Link, usePage, router } from '@inertiajs/react';
 
 const GENERATED_LEITNER_SESSION_KEY = 'learngen.generatedLeitnerSession';
 
@@ -165,9 +165,15 @@ export default function LeitnerSession({ sessionPlan: initialSessionPlan = null,
     // Extract session ID from session record
     const sessionId = sessionRecord?.id;
 
+    // ── Refs always holding latest card/turn state for use in event callbacks ──
+    const cardsRef = useRef(cards);
+    const reviewTurnRef = useRef(reviewTurn);
+    useEffect(() => { cardsRef.current = cards; }, [cards]);
+    useEffect(() => { reviewTurnRef.current = reviewTurn; }, [reviewTurn]);
+
     // Auto-save card progress to the server (debounced 400 ms)
     const saveProgressToServer = (latestCards, latestReviewTurn) => {
-        if (!sessionId) return;
+        if (!sessionId || isViewOnly) return;
 
         if (saveTimerRef.current) {
             clearTimeout(saveTimerRef.current);
@@ -184,6 +190,66 @@ export default function LeitnerSession({ sessionPlan: initialSessionPlan = null,
             }
         }, 400);
     };
+
+    // ── Immediate save helper (flushes debounce, returns a promise) ──────────
+    const saveNow = useCallback(() => {
+        if (!sessionId || isViewOnly) return Promise.resolve();
+        if (saveTimerRef.current) clearTimeout(saveTimerRef.current);
+        return window.axios.post(
+            route('session.leitner.saveProgress', { session: sessionId }),
+            { cards: cardsRef.current, reviewTurn: reviewTurnRef.current }
+        ).catch((e) => console.warn('Leitner auto-save failed', e));
+    }, [sessionId, isViewOnly]);
+
+    // ── Beacon save via fetch keepalive (works during page unload) ──────────
+    const beaconSave = useCallback(() => {
+        if (!sessionId || isViewOnly) return;
+        const url = route('session.leitner.saveProgress', { session: sessionId });
+        const body = JSON.stringify({
+            cards: cardsRef.current,
+            reviewTurn: reviewTurnRef.current,
+        });
+        const getCookie = (name) => {
+            const match = document.cookie.match(new RegExp('(^|;\\s*)' + name + '=([^;]*)'));
+            return match ? decodeURIComponent(match[2]) : null;
+        };
+        const csrfToken = getCookie('XSRF-TOKEN') ?? '';
+        try {
+            fetch(url, {
+                method: 'POST',
+                keepalive: true,
+                headers: {
+                    'Content-Type': 'application/json',
+                    'X-Requested-With': 'XMLHttpRequest',
+                    'X-XSRF-TOKEN': csrfToken,
+                },
+                body,
+            }).catch(() => {});
+        } catch (_) {}
+    }, [sessionId, isViewOnly]);
+
+    // ── Save when tab is hidden (user switches away) ─────────────────────────
+    useEffect(() => {
+        if (!sessionId || isViewOnly) return;
+        const handler = () => { if (document.visibilityState === 'hidden') saveNow(); };
+        document.addEventListener('visibilitychange', handler);
+        return () => document.removeEventListener('visibilitychange', handler);
+    }, [sessionId, isViewOnly, saveNow]);
+
+    // ── Save before the browser unloads (back/forward/close/refresh) ─────────
+    useEffect(() => {
+        if (!sessionId || isViewOnly) return;
+        const handler = () => beaconSave();
+        window.addEventListener('beforeunload', handler);
+        return () => window.removeEventListener('beforeunload', handler);
+    }, [sessionId, isViewOnly, beaconSave]);
+
+    // ── Save before Inertia navigates away (SPA link clicks) ───────────────
+    useEffect(() => {
+        if (!sessionId || isViewOnly) return;
+        const removeListener = router.on('before', () => { saveNow(); });
+        return removeListener;
+    }, [sessionId, isViewOnly, saveNow]);
 
     useEffect(() => {
         if (!currentCard && cards.length > 0) {
