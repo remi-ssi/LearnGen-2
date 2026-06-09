@@ -264,8 +264,7 @@ function PhaseContent({ phase }) {
     );
 }
 
-export default function PomodoroSession({ sessionPlan: initialSessionPlan = null }) {
-    export default function PomodoroSession({ sessionPlan: initialSessionPlan = null, sessionRecord: initialSessionRecord = null }) {
+export default function PomodoroSession({ sessionPlan: initialSessionPlan = null, sessionRecord: initialSessionRecord = null }) {
     const [sessionPlan] = useState(() => loadSessionPlan(initialSessionPlan));
     const phases = sessionPlan.phases;
     const [currentPhaseIndex, setCurrentPhaseIndex] = useState(0);
@@ -282,18 +281,42 @@ export default function PomodoroSession({ sessionPlan: initialSessionPlan = null
         ? `Break ${Math.floor(currentPhaseIndex / 2) + 1}`
         : `Task ${Math.floor(currentPhaseIndex / 2) + 1}`;
 
-    // Extract session ID from URL or session record
     const sessionId = initialSessionRecord?.id || (url.match(/\/sessions\/pomodoro\/(\d+)/) || [])[1];
 
-    // Calculate progress based on current phase
     const totalSeconds = phases.reduce((sum, phase) => sum + (phase.duration * 60), 0);
     const elapsedSeconds = phases.slice(0, currentPhaseIndex).reduce((sum, phase) => sum + (phase.duration * 60), 0) + (Math.max(1, currentPhase?.duration ?? 25) * 60 - secondsLeft);
     const progressPct = totalSeconds > 0 ? Math.round((elapsedSeconds / totalSeconds) * 100) : 0;
-    const isSessionComplete = currentPhaseIndex >= phases.length && secondsLeft <= 0;
 
     useEffect(() => {
         setSecondsLeft(Math.max(1, currentPhase?.duration ?? 25) * 60);
     }, [currentPhaseIndex, currentPhase]);
+
+    const handleCompleteSession = async () => {
+        if (!sessionId || isCompleting) {
+            return;
+        }
+
+        setIsCompleting(true);
+        try {
+            const response = await fetch(route('session.complete', { session: sessionId }), {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'X-CSRF-Token': document.querySelector('meta[name="csrf-token"]')?.content,
+                },
+            });
+
+            if (!response.ok) {
+                throw new Error('Failed to complete session');
+            }
+
+            setIsCompleted(true);
+        } catch (error) {
+            console.error('Error completing session:', error);
+            alert('Failed to complete session');
+            setIsCompleting(false);
+        }
+    };
 
     useEffect(() => {
         if (!isRunning) {
@@ -313,8 +336,7 @@ export default function PomodoroSession({ sessionPlan: initialSessionPlan = null
 
                     clearInterval(intervalRef.current);
                     setIsRunning(false);
-                                        // Auto-complete session when all phases are done
-                                        handleCompleteSession();
+                    handleCompleteSession();
                     return 0;
                 }
 
@@ -341,98 +363,65 @@ export default function PomodoroSession({ sessionPlan: initialSessionPlan = null
     };
 
     const getStatusForIndex = (index) => {
-        if (index < currentPhaseIndex) {
-            return 'done';
-        }
-
-        if (index === currentPhaseIndex) {
-            return 'current';
-        }
-
+        if (index < currentPhaseIndex) return 'done';
+        if (index === currentPhaseIndex) return 'current';
         return 'upcoming';
+    };
 
-        const handleCompleteSession = async () => {
-            if (!sessionId || isCompleting) {
-                return;
-            }
+    if (isCompleted) {
+        return (
+            <AuthenticatedLayout>
+                <Head title="Session Completed" />
 
-            setIsCompleting(true);
-            try {
-                const response = await fetch(route('session.complete', { session: sessionId }), {
-                    method: 'POST',
-                    headers: {
-                        'Content-Type': 'application/json',
-                        'X-CSRF-Token': document.querySelector('meta[name="csrf-token"]')?.content,
-                    },
-                });
-
-                if (!response.ok) {
-                    throw new Error('Failed to complete session');
-                }
-
-                setIsCompleted(true);
-            } catch (error) {
-                console.error('Error completing session:', error);
-                alert('Failed to complete session');
-                setIsCompleting(false);
-            }
-        };
-
-        if (isCompleted) {
-            return (
-                <AuthenticatedLayout>
-                    <Head title="Session Completed" />
-
-                    <div className="min-h-screen bg-gradient-to-br from-[#f3eeff] via-[#fbf8ff] to-[#f7f2ff] px-8 py-10 flex items-center justify-center">
-                        <div className="mx-auto max-w-2xl">
-                            <div className="rounded-3xl border border-green-100 bg-white p-12 text-center shadow-lg">
-                                <div className="mb-6 flex justify-center">
-                                    <div className="flex h-24 w-24 items-center justify-center rounded-full bg-green-50 border-4 border-green-400">
-                                        <svg className="h-12 w-12 text-green-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
-                                        </svg>
-                                    </div>
+                <div className="min-h-screen bg-gradient-to-br from-[#f3eeff] via-[#fbf8ff] to-[#f7f2ff] px-8 py-10 flex items-center justify-center">
+                    <div className="mx-auto max-w-2xl">
+                        <div className="rounded-3xl border border-green-100 bg-white p-12 text-center shadow-lg">
+                            <div className="mb-6 flex justify-center">
+                                <div className="flex h-24 w-24 items-center justify-center rounded-full bg-green-50 border-4 border-green-400">
+                                    <svg className="h-12 w-12 text-green-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
+                                    </svg>
                                 </div>
+                            </div>
 
-                                <h1 className="text-4xl font-bold text-gray-900 mb-2">Pomodoro Session Completed!</h1>
-                                <p className="text-lg text-gray-600 mb-4">Excellent work! You've completed all phases of your Pomodoro session.</p>
+                            <h1 className="text-4xl font-bold text-gray-900 mb-2">Pomodoro Session Completed!</h1>
+                            <p className="text-lg text-gray-600 mb-4">Excellent work! You've completed all phases of your Pomodoro session.</p>
 
-                                <div className="mb-8 space-y-3 rounded-2xl border border-purple-100 bg-purple-50 p-6">
-                                    <div className="flex justify-between">
-                                        <span className="text-gray-600">Total Duration</span>
-                                        <span className="font-bold text-purple-700">{sessionPlan.totalDuration} minutes</span>
-                                    </div>
-                                    <div className="flex justify-between">
-                                        <span className="text-gray-600">Phases Completed</span>
-                                        <span className="font-bold text-purple-700">{phases.length}</span>
-                                    </div>
-                                    <div className="flex justify-between">
-                                        <span className="text-gray-600">Progress</span>
-                                        <span className="font-bold text-purple-700">100%</span>
-                                    </div>
+                            <div className="mb-8 space-y-3 rounded-2xl border border-purple-100 bg-purple-50 p-6">
+                                <div className="flex justify-between">
+                                    <span className="text-gray-600">Total Duration</span>
+                                    <span className="font-bold text-purple-700">{sessionPlan.totalDuration} minutes</span>
                                 </div>
-
-                                <div className="flex gap-3">
-                                    <Link
-                                        href={route('sessions')}
-                                        className="flex-1 rounded-full border border-purple-200 bg-white px-6 py-3 text-lg font-semibold text-purple-700 transition hover:bg-purple-50"
-                                    >
-                                        Back to Sessions
-                                    </Link>
-                                    <Link
-                                        href={route('sessions.pomodoro.show', { session: sessionId })}
-                                        className="flex-1 rounded-full bg-purple-600 px-6 py-3 text-lg font-semibold text-white transition hover:bg-purple-700"
-                                    >
-                                        Review Session
-                                    </Link>
+                                <div className="flex justify-between">
+                                    <span className="text-gray-600">Phases Completed</span>
+                                    <span className="font-bold text-purple-700">{phases.length}</span>
                                 </div>
+                                <div className="flex justify-between">
+                                    <span className="text-gray-600">Progress</span>
+                                    <span className="font-bold text-purple-700">100%</span>
+                                </div>
+                            </div>
+
+                            <div className="flex gap-3">
+                                <Link
+                                    href={route('sessions')}
+                                    className="flex-1 rounded-full border border-purple-200 bg-white px-6 py-3 text-lg font-semibold text-purple-700 transition hover:bg-purple-50"
+                                >
+                                    Back to Sessions
+                                </Link>
+                                <Link
+                                    href={route('sessions.pomodoro.show', { session: sessionId })}
+                                    className="flex-1 rounded-full bg-purple-600 px-6 py-3 text-lg font-semibold text-white transition hover:bg-purple-700"
+                                >
+                                    Review Session
+                                </Link>
                             </div>
                         </div>
                     </div>
-                </AuthenticatedLayout>
-            );
-        }
-    };
+                </div>
+            </AuthenticatedLayout>
+        );
+    }
 
     return (
         <AuthenticatedLayout>
@@ -440,61 +429,52 @@ export default function PomodoroSession({ sessionPlan: initialSessionPlan = null
 
             <div className="min-h-screen bg-gradient-to-br from-[#f3eeff] via-[#fbf8ff] to-[#f7f2ff] px-6 py-10 md:px-8">
                 <div className="mx-auto max-w-screen-xl">
-                    <div className="mb-8 flex flex-col gap-4 md:flex-row md:items-start md:justify-between">
-                        <div>
-                            <p className="flex items-center gap-2 text-sm text-gray-400">
-                                <span>•</span> Study Technique
-                            </p>
-                            <h1 className="mt-1 text-4xl font-bold text-gray-900">
-                                {sessionPlan.title}
-                            </h1>
-                            <p className="mt-2 max-w-2xl text-sm text-gray-500">
-                                {sessionPlan.overview}
-
-                                                        <div className="mt-4 flex justify-between items-center max-w-2xl">
-                                                            <div>
-                                                                {sessionPlan.focusAreas.length > 0 && (
-                                                                    <div className="flex flex-wrap gap-2">
-                                                                        {sessionPlan.focusAreas.map((area) => (
-                                                                            <span key={area} className="rounded-full border border-purple-200 bg-white px-3 py-1 text-xs font-medium text-purple-600 shadow-sm">
-                                                                                {area}
-                                                                            </span>
-                                                                        ))}
-                                                                    </div>
-                                                                )}
-                                                            </div>
-                                                            <div className="w-48">
-                                                                <div className="flex justify-between text-xs font-semibold text-gray-700 mb-1">
-                                                                    <span>Overall Progress</span>
-                                                                    <span className="text-purple-600">{progressPct}%</span>
-                                                                </div>
-                                                                <div className="h-2 w-full overflow-hidden rounded-full bg-purple-100">
-                                                                    <div
-                                                                        className="h-full rounded-full bg-purple-600 transition-all duration-500"
-                                                                        style={{ width: `${progressPct}%` }}
-                                                                    />
-                                                                </div>
-                                                            </div>
-                                                        </div>
-                            </p>
-                            {sessionPlan.focusAreas.length > 0 && (
-                                <div className="mt-4 flex flex-wrap gap-2">
-                                    {sessionPlan.focusAreas.map((area) => (
-                                        <span key={area} className="rounded-full border border-purple-200 bg-white px-3 py-1 text-xs font-medium text-purple-600 shadow-sm">
-                                            {area}
-                                        </span>
-                                    ))}
-                                </div>
-                            )}
-                        </div>
-                        <div className="flex items-center gap-3 self-start rounded-2xl border border-purple-100 bg-white px-4 py-3 shadow-sm">
-                            <div className="rounded-xl bg-purple-50 px-3 py-2 text-center">
-                                <p className="text-[11px] uppercase tracking-[0.24em] text-purple-500">Difficulty</p>
-                                <p className="text-sm font-semibold text-purple-700">{sessionPlan.difficulty}</p>
+                    {/* Header */}
+                    <div className="mb-8 flex flex-col gap-4">
+                        <div className="flex flex-col gap-4 md:flex-row md:items-start md:justify-between">
+                            <div>
+                                <p className="flex items-center gap-2 text-sm text-gray-400">
+                                    <span>•</span> Study Technique
+                                </p>
+                                <h1 className="mt-1 text-4xl font-bold text-gray-900">
+                                    {sessionPlan.title}
+                                </h1>
+                                <p className="mt-2 max-w-2xl text-sm text-gray-500">
+                                    {sessionPlan.overview}
+                                </p>
+                                {sessionPlan.focusAreas.length > 0 && (
+                                    <div className="mt-4 flex flex-wrap gap-2">
+                                        {sessionPlan.focusAreas.map((area) => (
+                                            <span key={area} className="rounded-full border border-purple-200 bg-white px-3 py-1 text-xs font-medium text-purple-600 shadow-sm">
+                                                {area}
+                                            </span>
+                                        ))}
+                                    </div>
+                                )}
                             </div>
-                            <div className="rounded-xl bg-gray-50 px-3 py-2 text-center">
-                                <p className="text-[11px] uppercase tracking-[0.24em] text-gray-500">Planned</p>
-                                <p className="text-sm font-semibold text-gray-700">{sessionPlan.totalDuration}m</p>
+                            <div className="flex items-center gap-3 self-start rounded-2xl border border-purple-100 bg-white px-4 py-3 shadow-sm shrink-0">
+                                <div className="rounded-xl bg-purple-50 px-3 py-2 text-center">
+                                    <p className="text-[11px] uppercase tracking-[0.24em] text-purple-500">Difficulty</p>
+                                    <p className="text-sm font-semibold text-purple-700">{sessionPlan.difficulty}</p>
+                                </div>
+                                <div className="rounded-xl bg-gray-50 px-3 py-2 text-center">
+                                    <p className="text-[11px] uppercase tracking-[0.24em] text-gray-500">Planned</p>
+                                    <p className="text-sm font-semibold text-gray-700">{sessionPlan.totalDuration}m</p>
+                                </div>
+                            </div>
+                        </div>
+
+                        {/* Progress bar — full width, below the difficulty/planned container */}
+                        <div className="w-full">
+                            <div className="flex justify-between text-xs font-semibold text-gray-700 mb-1">
+                                <span>Overall Progress</span>
+                                <span className="text-purple-600">{progressPct}%</span>
+                            </div>
+                            <div className="h-2 w-full overflow-hidden rounded-full bg-purple-100">
+                                <div
+                                    className="h-full rounded-full bg-purple-600 transition-all duration-500"
+                                    style={{ width: `${progressPct}%` }}
+                                />
                             </div>
                         </div>
                     </div>

@@ -10,7 +10,10 @@ use App\Http\Controllers\Auth\PasswordController;
 use App\Http\Controllers\Auth\PasswordResetLinkController;
 use App\Http\Controllers\Auth\RegisteredUserController;
 use App\Http\Controllers\Auth\VerifyEmailController;
+use App\Http\Controllers\Auth\SendEmailVerificationOtpController;
+use App\Http\Controllers\Auth\VerifyEmailOtpController;
 use Illuminate\Support\Facades\Route;
+
 
 Route::middleware('guest')->group(function () {
     Route::get('register', [RegisteredUserController::class, 'create'])
@@ -37,24 +40,29 @@ Route::middleware('guest')->group(function () {
     Route::post('forgot-password', [PasswordResetLinkController::class, 'store'])
         ->name('password.email');
 
-    Route::get('reset-password/{token}', [NewPasswordController::class, 'create'])
-        ->name('password.reset');
+    // OTP reset (instead of reset link)
+    Route::get('reset-password/otp/{email}', [\App\Http\Controllers\Auth\PasswordResetOtpController::class, 'create'])
+        ->name('password.reset.otp');
 
-    Route::post('reset-password', [NewPasswordController::class, 'store'])
-        ->name('password.store');
+    Route::post('reset-password/otp', [\App\Http\Controllers\Auth\PasswordResetOtpController::class, 'store'])
+        ->name('password.otp.store');
 });
+
 
 Route::middleware('auth')->group(function () {
     Route::get('verify-email', EmailVerificationPromptController::class)
         ->name('verification.notice');
 
-    Route::get('verify-email/{id}/{token}', VerifyEmailController::class)
-        ->middleware(['signed', 'throttle:6,1'])
-        ->name('verification.verify');
+    // OTP verification (instead of email link)
+    Route::post('verify-email/otp', [VerifyEmailOtpController::class, 'store'])
+        ->middleware('throttle:6,1')
+        ->name('verification.verify-otp');
 
-    Route::post('email/verification-notification', [EmailVerificationNotificationController::class, 'store'])
+    // Resend OTP
+    Route::post('email/verification-notification', [SendEmailVerificationOtpController::class, 'store'])
         ->middleware('throttle:6,1')
         ->name('verification.send');
+
 
     Route::get('confirm-password', [ConfirmablePasswordController::class, 'show'])
         ->name('password.confirm');

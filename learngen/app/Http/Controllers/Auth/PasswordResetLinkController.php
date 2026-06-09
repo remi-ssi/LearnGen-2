@@ -3,17 +3,16 @@
 namespace App\Http\Controllers\Auth;
 
 use App\Http\Controllers\Controller;
+use App\Services\OtpService;
+
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Password;
 use Inertia\Inertia;
 use Inertia\Response;
 
 class PasswordResetLinkController extends Controller
+
 {
-    /**
-     * Display the password reset link request view.
-     */
     public function create(): Response
     {
         return Inertia::render('Auth/ForgotPassword', [
@@ -21,22 +20,31 @@ class PasswordResetLinkController extends Controller
         ]);
     }
 
-    /**
-     * Handle an incoming password reset link request.
-     */
-    public function store(Request $request): RedirectResponse
+    public function store(Request $request, OtpService $otpService): RedirectResponse
     {
         $request->validate([
             'email' => ['required', 'email'],
         ]);
 
-        $status = Password::sendResetLink(
-            $request->only('email')
-        );
+        $email = (string) $request->email;
 
-        return $status === Password::RESET_LINK_SENT
-                    ? back()->with('status', __($status))
-                    : back()->withInput($request->only('email'))
-                        ->withErrors(['email' => __($status)]);
+        // Issue OTP by email (user may or may not exist; avoid leaking).
+        $otp = $otpService->issue($email, OtpService::PURPOSE_PASSWORD_RESET);
+
+        // Try to find user to send mail; if not found, still redirect with generic status.
+        $user = \App\Models\User::where('email', $email)->first();
+
+        if ($user) {
+            \Illuminate\Support\Facades\Mail::raw(
+                "Your LearnGen password reset code is: {$otp}",
+                function ($message) use ($user) {
+                    $message->to($user->email);
+                    $message->subject('LearnGen password reset code');
+                }
+            );
+        }
+
+        return redirect()->route('password.reset.otp', ['email' => urlencode($email)]);
     }
 }
+

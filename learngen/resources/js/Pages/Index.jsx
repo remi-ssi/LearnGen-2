@@ -119,10 +119,7 @@ export default function Welcome() {
           <div className="flex flex-wrap items-center gap-4">
             <a href={route('login', undefined, false)} className="btn-primary">
               Generate my session
-            </a>
-            <a href="#how-it-works" className="btn-ghost inline-flex items-center gap-2">
-              See how it works
-            </a>
+            </a>  
           </div>
         </div>
 
@@ -150,7 +147,7 @@ export default function Welcome() {
               number="01"
               badge="Time-based"
               title="Pomodoro Technique"
-              description="Your lecture content is divided into focused 25-minute work intervals..."
+              description="Your lecture content is divided into focused work intervals with breaks in between"
             />
             <TechniqueCard
               bordered
@@ -188,15 +185,7 @@ export default function Welcome() {
         <span className="font-display text-base font-bold text-text-primary">
           Learn<span className="text-accent">Gen</span>
         </span>
-
-        <div className="flex gap-6">
-          {['About', 'Privacy', 'Contact'].map((item) => (
-            <a key={item} href="#" className="text-xs text-text-faint hover:text-text-primary">
-              {item}
-            </a>
-          ))}
-        </div>
-
+        
         <span className="text-xs text-text-faint">
           © 2026 · LearnGen
         </span>
