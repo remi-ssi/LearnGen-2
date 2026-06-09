@@ -9,23 +9,7 @@ import {
     ResponsiveContainer, Cell, CartesianGrid,
 } from 'recharts';
 
-/* ── Data ────────────────────────────────────────────────────────────────── */
-const weekData = [
-    { day: '9 Mar',  planned: 4.5, actual: 3.2 },
-    { day: '10 Mar', planned: 3.0, actual: 2.1 },
-    { day: '11 Mar', planned: 6.5, actual: 7.2 },
-    { day: '12 Mar', planned: 4.0, actual: 3.8 },
-    { day: '13 Mar', planned: 8.5, actual: 9.1 },
-    { day: '14 Mar', planned: 3.5, actual: 2.8 },
-    { day: '15 Mar', planned: 2.0, actual: 1.5 },
-];
 
-const recentSessions = [
-    { subject: 'Mathematics',    technique: 'Pomodoro',    duration: '1h 20m', date: '15 Mar' },
-    { subject: 'World History',  technique: 'Deep Work',   duration: '45m',    date: '14 Mar' },
-    { subject: 'Physics',        technique: 'Pomodoro',    duration: '2h 05m', date: '13 Mar' },
-    { subject: 'English Lit.',   technique: 'Flow State',  duration: '1h 10m', date: '12 Mar' },
-];
 
 /* ── Tooltip ─────────────────────────────────────────────────────────────── */
 function CustomTooltip({ active, payload, label }) {
@@ -78,7 +62,7 @@ function StatCard({ icon: Icon, label, value, sub, delayClass = "" }) {
 }
 
 /* ── Session row ─────────────────────────────────────────────────────────── */
-function SessionRow({ subject, technique, duration, date, last }) {
+function SessionRow({ title, technique, duration, date, last }) {
     return (
         <div className={`flex items-center justify-between py-3.5 px-3 -mx-3 rounded-xl border-l-[3px] border-transparent hover:border-brand-accent hover:bg-brand-surface/20 transition-all duration-200 ${!last ? 'border-b border-brand-pale/5' : ''}`}>
             <div className="flex items-center gap-3">
@@ -86,7 +70,7 @@ function SessionRow({ subject, technique, duration, date, last }) {
                     <BookOpenIcon className="h-4 w-4" />
                 </div>
                 <div>
-                    <p className="text-sm font-medium text-brand-pale">{subject}</p>
+                    <p className="text-sm font-medium text-brand-pale truncate max-w-[200px] sm:max-w-[300px]">{title}</p>
                     <p className="text-xs text-brand-pale/45">{technique}</p>
                 </div>
             </div>
@@ -99,8 +83,11 @@ function SessionRow({ subject, technique, duration, date, last }) {
 }
 
 /* ── Dashboard ───────────────────────────────────────────────────────────── */
-export default function Dashboard() {
+export default function Dashboard({ recentSessions = [], weekData = [], stats = { timeSpent: '0h 0m', topTechnique: 'None' } }) {
     const [chartTab, setChartTab] = useState('time');
+    
+    const weekStart = weekData.length > 0 ? weekData[0].day : '';
+    const weekEnd = weekData.length > 0 ? weekData[weekData.length - 1].day : '';
 
     return (
         <>
@@ -108,7 +95,7 @@ export default function Dashboard() {
             <AuthenticatedLayout>
 
                 {/* Page bg */}
-                <div className="min-h-screen bg-brand-deep relative overflow-hidden">
+                <div className="min-h-screen bg-brand-deep relative">
                     <div className="hero-grid-bg absolute inset-0 opacity-70 pointer-events-none" />
 
                     {/* ── Sticky top bar ── */}
@@ -126,7 +113,7 @@ export default function Dashboard() {
                             
                             <div className="hidden md:block text-right fade-up delay-100">
                                 <p className="text-[10px] uppercase tracking-widest text-brand-pale/40 font-bold">Week of</p>
-                                <p className="font-display text-lg font-bold text-brand-accent mt-0.5">9 – 15 Mar</p>
+                                <p className="font-display text-lg font-bold text-brand-accent mt-0.5">{weekStart} – {weekEnd}</p>
                             </div>
                         </div>
                     </div>
@@ -163,27 +150,27 @@ export default function Dashboard() {
 
                                 <ResponsiveContainer width="100%" height={220}>
                                     <BarChart data={weekData} barCategoryGap="30%" barGap={4}>
-                                        <CartesianGrid vertical={false} stroke="rgba(224,200,255,0.06)" strokeDasharray="4 4" />
+                                        <CartesianGrid vertical={false} stroke="var(--chart-grid)" strokeDasharray="4 4" />
                                         <XAxis
                                             dataKey="day"
-                                            tick={{ fontSize: 10, fill: '#E0C8FF', opacity: 0.5 }}
+                                            tick={{ fontSize: 10, fill: 'var(--color-pale)', opacity: 0.5 }}
                                             axisLine={false}
                                             tickLine={false}
                                         />
                                         <YAxis
                                             tickFormatter={(v) => `${v}h`}
-                                            tick={{ fontSize: 10, fill: '#E0C8FF', opacity: 0.5 }}
+                                            tick={{ fontSize: 10, fill: 'var(--color-pale)', opacity: 0.5 }}
                                             axisLine={false}
                                             tickLine={false}
                                             width={32}
                                             domain={[0, 10]}
                                             ticks={[0, 2, 4, 6, 8, 10]}
                                         />
-                                        <Tooltip content={<CustomTooltip />} cursor={{ fill: 'rgba(155,111,212,0.04)', radius: 6 }} />
-                                        <Bar dataKey="planned" radius={[4, 4, 0, 0]} fill="rgba(224,200,255,0.15)" name="planned" />
-                                        <Bar dataKey="actual"  radius={[4, 4, 0, 0]} fill="#9B6FD4" name="actual">
+                                        <Tooltip content={<CustomTooltip />} cursor={{ fill: 'var(--chart-cursor)', radius: 6 }} />
+                                        <Bar dataKey="planned" radius={[4, 4, 0, 0]} fill="var(--chart-bar-planned)" name="planned" />
+                                        <Bar dataKey="actual"  radius={[4, 4, 0, 0]} fill="var(--color-accent)" name="actual">
                                             {weekData.map((_, i) => (
-                                                <Cell key={i} fill="#9B6FD4" />
+                                                <Cell key={i} fill="var(--color-accent)" />
                                             ))}
                                         </Bar>
                                     </BarChart>
@@ -192,8 +179,8 @@ export default function Dashboard() {
 
                             {/* Right sidebar: stats */}
                             <div className="flex flex-col gap-5">
-                                <StatCard icon={ClockIcon}  label="Time Spent"    value="32h 19m" sub="This week" delayClass="delay-100" />
-                                <StatCard icon={ZapIcon}    label="Top Technique" value="Pomodoro" sub="Most used" delayClass="delay-200" />
+                                <StatCard icon={ClockIcon}  label="Time Spent"    value={stats.timeSpent} sub="This week" delayClass="delay-100" />
+                                <StatCard icon={ZapIcon}    label="Top Technique" value={stats.topTechnique} sub="Most used" delayClass="delay-200" />
                             </div>
                         </div>
 
@@ -206,9 +193,15 @@ export default function Dashboard() {
                                 </Link>
                             </div>
                             <div className="space-y-1">
-                                {recentSessions.map((s, i) => (
-                                    <SessionRow key={i} {...s} last={i === recentSessions.length - 1} />
-                                ))}
+                                {recentSessions.length > 0 ? (
+                                    recentSessions.map((s, i) => (
+                                        <Link href={s.href} key={i} className="block">
+                                            <SessionRow {...s} last={i === recentSessions.length - 1} />
+                                        </Link>
+                                    ))
+                                ) : (
+                                    <p className="text-sm text-brand-pale/45 py-4 text-center border border-dashed border-brand-pale/10 rounded-xl mt-4">No recent sessions.</p>
+                                )}
                             </div>
                         </div>
 

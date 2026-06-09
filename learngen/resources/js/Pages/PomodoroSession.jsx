@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import AuthenticatedLayout from '@/Components/AuthenticatedLayout';
 import { usePage } from '@inertiajs/react';
 import { Head, Link } from '@inertiajs/react';
+import axios from 'axios';
 
 const GENERATED_POMODORO_SESSION_KEY = 'learngen.generatedPomodoroSession';
 
@@ -198,11 +199,16 @@ function normalizeSessionPlan(plan) {
         totalDuration,
         phases,
         sessions: phases,
+        currentPhaseIndex: plan?.currentPhaseIndex !== undefined ? Number(plan.currentPhaseIndex) : 0,
+        secondsLeft: plan?.secondsLeft !== undefined && plan?.secondsLeft !== null ? Number(plan.secondsLeft) : null,
     };
 }
 
 function loadSessionPlan(serverPlan = null) {
     if (serverPlan && Object.keys(serverPlan).length > 0) {
+        if (typeof window !== 'undefined') {
+            window.sessionStorage.removeItem(GENERATED_POMODORO_SESSION_KEY);
+        }
         return normalizeSessionPlan(serverPlan);
     }
 
@@ -268,13 +274,22 @@ function PhaseContent({ phase }) {
 export default function PomodoroSession({ sessionPlan: initialSessionPlan = null, sessionRecord: initialSessionRecord = null }) {
     const [sessionPlan] = useState(() => loadSessionPlan(initialSessionPlan));
     const phases = sessionPlan.phases;
-    const [currentPhaseIndex, setCurrentPhaseIndex] = useState(0);
-    const [secondsLeft, setSecondsLeft] = useState(() => Math.max(1, phases[0]?.duration ?? 25) * 60);
+    const initialPhaseIndex = sessionPlan.currentPhaseIndex ?? 0;
+    const [currentPhaseIndex, setCurrentPhaseIndex] = useState(initialPhaseIndex);
+    const phaseIndexRef = useRef(currentPhaseIndex);
+    const initialSecondsLeft = sessionPlan.secondsLeft !== null ? sessionPlan.secondsLeft : (Math.max(1, phases[initialPhaseIndex]?.duration ?? 25) * 60);
+    const [secondsLeft, setSecondsLeft] = useState(initialSecondsLeft);
     const [isRunning, setIsRunning] = useState(false);
     const intervalRef = useRef(null);
     const [isCompleting, setIsCompleting] = useState(false);
     const [isCompleted, setIsCompleted] = useState(false);
-    const { url } = usePage();
+    const [isTerminating, setIsTerminating] = useState(false);
+    const [isExiting, setIsExiting] = useState(false);
+    const [showTerminateConfirm, setShowTerminateConfirm] = useState(false);
+    const { url, props } = usePage();
+    const from = props.from || 'sessions';
+    const exitHref = from === 'library' ? route('library') : route('sessions');
+    const isViewOnly = ['Completed', 'Terminated'].includes(initialSessionRecord?.status);
 
     const currentPhase = phases[currentPhaseIndex] ?? phases[0];
     const nextPhase = phases[currentPhaseIndex + 1] ?? null;
@@ -288,8 +303,14 @@ export default function PomodoroSession({ sessionPlan: initialSessionPlan = null
     const elapsedSeconds = phases.slice(0, currentPhaseIndex).reduce((sum, phase) => sum + (phase.duration * 60), 0) + (Math.max(1, currentPhase?.duration ?? 25) * 60 - secondsLeft);
     const progressPct = totalSeconds > 0 ? Math.round((elapsedSeconds / totalSeconds) * 100) : 0;
 
+    const isFirstRender = useRef(true);
     useEffect(() => {
-        setSecondsLeft(Math.max(1, currentPhase?.duration ?? 25) * 60);
+        phaseIndexRef.current = currentPhaseIndex;
+        if (isFirstRender.current) {
+            isFirstRender.current = false;
+        } else {
+            setSecondsLeft(Math.max(1, currentPhase?.duration ?? 25) * 60);
+        }
     }, [currentPhaseIndex, currentPhase]);
 
     const handleCompleteSession = async () => {
@@ -299,17 +320,7 @@ export default function PomodoroSession({ sessionPlan: initialSessionPlan = null
 
         setIsCompleting(true);
         try {
-            const response = await fetch(route('session.complete', { session: sessionId }), {
-                method: 'POST',
-                headers: {
-                    'Content-Type': 'application/json',
-                    'X-CSRF-Token': document.querySelector('meta[name="csrf-token"]')?.content,
-                },
-            });
-
-            if (!response.ok) {
-                throw new Error('Failed to complete session');
-            }
+            await axios.post(route('session.complete', { session: sessionId }));
 
             setIsCompleted(true);
         } catch (error) {
@@ -328,16 +339,18 @@ export default function PomodoroSession({ sessionPlan: initialSessionPlan = null
         intervalRef.current = setInterval(() => {
             setSecondsLeft((prev) => {
                 if (prev <= 1) {
-                    const nextIndex = currentPhaseIndex + 1;
+                    const nextIndex = phaseIndexRef.current + 1;
 
                     if (nextIndex < phases.length) {
-                        setCurrentPhaseIndex(nextIndex);
+                        setTimeout(() => {
+                            setCurrentPhaseIndex(nextIndex);
+                        }, 0);
                         return Math.max(1, phases[nextIndex]?.duration ?? 25) * 60;
                     }
 
                     clearInterval(intervalRef.current);
                     setIsRunning(false);
-                    handleCompleteSession();
+                    setTimeout(() => handleCompleteSession(), 0);
                     return 0;
                 }
 
@@ -346,7 +359,7 @@ export default function PomodoroSession({ sessionPlan: initialSessionPlan = null
         }, 1000);
 
         return () => clearInterval(intervalRef.current);
-    }, [isRunning, currentPhaseIndex, phases]);
+    }, [isRunning, phases]);
 
     const handleStartPause = () => {
         setIsRunning((value) => !value);
@@ -355,6 +368,34 @@ export default function PomodoroSession({ sessionPlan: initialSessionPlan = null
     const handleReset = () => {
         setIsRunning(false);
         setSecondsLeft(Math.max(1, currentPhase?.duration ?? 25) * 60);
+    };
+
+    const handleTerminate = async () => {
+        if (!sessionId || isTerminating) return;
+        setIsTerminating(true);
+        try {
+            await axios.post(route('session.terminate', { session: sessionId }));
+            window.location.href = exitHref;
+        } catch (e) {
+            console.error('Failed to terminate session', e);
+            setIsTerminating(false);
+        }
+    };
+
+    const handleExit = async () => {
+        if (!sessionId || isExiting) return;
+        setIsExiting(true);
+        setIsRunning(false);
+        try {
+            await axios.post(route('session.pomodoro.saveProgress', { session: sessionId }), {
+                currentPhaseIndex,
+                secondsLeft
+            });
+            window.location.href = exitHref;
+        } catch (e) {
+            console.error('Failed to save progress', e);
+            setIsExiting(false);
+        }
     };
 
     const handleSelectPhase = (index) => {
@@ -374,7 +415,7 @@ export default function PomodoroSession({ sessionPlan: initialSessionPlan = null
             <AuthenticatedLayout>
                 <Head title="Session Completed" />
 
-                <div className="min-h-screen bg-brand-deep px-8 py-10 flex items-center justify-center relative overflow-hidden">
+                <div className="min-h-screen bg-brand-deep px-8 py-10 flex items-center justify-center relative">
                     <div className="hero-grid-bg absolute inset-0 opacity-70 pointer-events-none" />
 
                     <div className="mx-auto max-w-2xl relative z-10 w-full animate-scale-in">
@@ -415,7 +456,7 @@ export default function PomodoroSession({ sessionPlan: initialSessionPlan = null
 
                             <div className="flex gap-4">
                                 <Link
-                                    href={route('sessions')}
+                                    href={exitHref}
                                     className="flex-1 rounded-xl border border-brand-pale/10 bg-brand-surface/30 px-6 py-3.5 text-sm font-bold text-brand-pale transition-all hover:bg-brand-surface/50 hover:border-brand-accent/30 text-center"
                                 >
                                     Back to Sessions
@@ -440,11 +481,21 @@ export default function PomodoroSession({ sessionPlan: initialSessionPlan = null
         <AuthenticatedLayout>
             <Head title={sessionPlan.title} />
 
-            <div className="min-h-screen bg-brand-deep px-6 py-10 md:px-8 relative overflow-hidden">
+            <div className="min-h-screen bg-brand-deep px-6 py-10 md:px-8 relative">
                 <div className="hero-grid-bg absolute inset-0 opacity-70 pointer-events-none" />
 
                 <div className="mx-auto max-w-screen-xl relative z-10">
                     {/* Header */}
+                    {isViewOnly && (
+                        <div className="mb-6 rounded-2xl border border-amber-500/25 bg-amber-950/25 p-4 text-xs sm:text-sm text-amber-400 flex items-start gap-3 shadow-md backdrop-blur-md">
+                            <svg className="h-5 w-5 text-amber-400 shrink-0 mt-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+                            </svg>
+                            <div>
+                                <strong className="font-bold">View Only:</strong> This session has ended. You can view the session plan but cannot start the timer or make progress.
+                            </div>
+                        </div>
+                    )}
                     <div className="mb-8 flex flex-col gap-4">
                         <div className="flex flex-col gap-4 md:flex-row md:items-start md:justify-between">
                             <div>
@@ -530,20 +581,64 @@ export default function PomodoroSession({ sessionPlan: initialSessionPlan = null
                                 </div>
                             </div>
 
-                            <div className="mt-8 flex gap-3 z-10">
-                                <button
-                                    onClick={handleStartPause}
-                                    className={`rounded-xl px-10 py-3 text-sm font-bold text-brand-deeper transition-all duration-300 shadow-[0_0_15px_rgba(155,111,212,0.3)] hover:-translate-y-0.5
-                                        ${isRunning ? 'bg-brand-pale hover:bg-brand-light' : 'bg-brand-accent hover:bg-brand-light'}`}
-                                >
-                                    {isRunning ? 'Pause' : 'Start'}
-                                </button>
-                                <button
-                                    onClick={handleReset}
-                                    className="rounded-xl border border-brand-pale/10 bg-brand-surface/30 px-5 py-3 text-sm font-bold text-brand-pale transition-all hover:bg-brand-surface/50 hover:border-brand-accent/30"
-                                >
-                                    Reset
-                                </button>
+                            <div className="mt-8 flex gap-3 z-10 flex-wrap justify-center">
+                                {isViewOnly ? (
+                                    <span className="rounded-xl border border-amber-500/30 bg-amber-500/10 px-6 py-3 text-sm font-bold text-amber-400">
+                                        Session Ended
+                                    </span>
+                                ) : (
+                                    <>
+                                        <button
+                                            onClick={handleStartPause}
+                                            className={`rounded-xl px-10 py-3 text-sm font-bold text-brand-deeper transition-all duration-300 shadow-[0_0_15px_rgba(155,111,212,0.3)] hover:-translate-y-0.5
+                                                ${isRunning ? 'bg-brand-pale hover:bg-brand-light' : 'bg-brand-accent hover:bg-brand-light'}`}
+                                        >
+                                            {isRunning ? 'Pause' : 'Start'}
+                                        </button>
+                                        <button
+                                            onClick={handleReset}
+                                            className="rounded-xl border border-brand-pale/10 bg-brand-surface/30 px-5 py-3 text-sm font-bold text-brand-pale transition-all hover:bg-brand-surface/50 hover:border-brand-accent/30"
+                                        >
+                                            Reset
+                                        </button>
+                                    </>
+                                )}
+                                {showTerminateConfirm ? (
+                                    <div className="flex gap-2 bg-red-500/10 border border-red-500/20 p-1 rounded-xl">
+                                        <button 
+                                            onClick={handleTerminate}
+                                            disabled={isTerminating}
+                                            className="px-4 py-2 text-xs font-bold text-white bg-red-500 rounded-lg hover:bg-red-600 transition-colors shadow-md shadow-red-500/20 disabled:opacity-50"
+                                        >
+                                            {isTerminating ? 'Ending...' : 'Confirm'}
+                                        </button>
+                                        <button 
+                                            onClick={() => setShowTerminateConfirm(false)}
+                                            disabled={isTerminating}
+                                            className="px-4 py-2 text-xs font-bold text-brand-pale/70 hover:text-brand-pale hover:bg-brand-surface/30 rounded-lg transition-colors"
+                                        >
+                                            Cancel
+                                        </button>
+                                    </div>
+                                ) : (
+                                    <div className="flex gap-3 items-center border border-brand-pale/10 bg-brand-surface/30 rounded-xl px-2 py-1.5 shadow-inner">
+                                        <button
+                                            onClick={handleExit}
+                                            disabled={isExiting}
+                                            className="px-4 py-2 text-xs font-bold text-brand-pale bg-brand-surface/50 rounded-lg hover:bg-brand-surface/80 hover:text-white transition-colors"
+                                        >
+                                            {isExiting ? 'Exiting...' : 'Exit'}
+                                        </button>
+                                        <div className="w-px h-6 bg-brand-pale/10"></div>
+                                        <button
+                                            onClick={() => setShowTerminateConfirm(true)}
+                                            disabled={isViewOnly}
+                                            className="px-4 py-2 text-xs font-bold text-red-400 hover:text-red-300 hover:bg-red-500/10 rounded-lg transition-colors disabled:opacity-50 disabled:pointer-events-none"
+                                        >
+                                            End
+                                        </button>
+                                    </div>
+                                )}
                             </div>
                             {nextPhase && (
                                 <p className="mt-4 text-center text-xs text-brand-pale/50 z-10 font-medium">
@@ -566,6 +661,12 @@ export default function PomodoroSession({ sessionPlan: initialSessionPlan = null
                             </p>
                             <p className="mt-4 text-[10px] font-bold uppercase tracking-[2px] text-brand-pale/40">Title</p>
                             <p className="mt-1 text-lg font-bold text-brand-pale font-display">{currentPhase?.title}</p>
+                            {currentPhase?.shortDesc && (
+                                <>
+                                    <p className="mt-4 text-[10px] font-bold uppercase tracking-[2px] text-brand-pale/40">Description</p>
+                                    <p className="mt-1 text-sm leading-relaxed text-brand-pale/70">{currentPhase?.shortDesc}</p>
+                                </>
+                            )}
                             <p className="mt-4 text-[10px] font-bold uppercase tracking-[2px] text-brand-pale/40">Purpose</p>
                             <p className="mt-1 text-sm leading-relaxed text-brand-pale/70">{currentPhase?.goal}</p>
                             {currentPhase?.type === 'task' && currentPhase?.contentBlocks?.length > 0 && (

@@ -6,9 +6,7 @@ use Illuminate\Support\Facades\Route;
 use Inertia\Inertia;
 
 Route::middleware(['auth', 'verified', 'check.session.expiry'])->group(function () {
-    Route::get('/dashboard', function () {
-        return Inertia::render('Dashboard');
-    })->name('dashboard');
+    Route::get('/dashboard', [SessionController::class, 'dashboard'])->name('dashboard');
 
     Route::get('/library', [SessionController::class, 'library'])->name('library');
     Route::get('/history', [SessionController::class, 'history'])->name('history');
@@ -35,6 +33,18 @@ Route::middleware(['auth', 'verified', 'check.session.expiry'])->group(function 
     Route::post('/session/{session}/complete', [SessionController::class, 'complete'])
         ->name('session.complete');
 
+    Route::post('/session/{session}/terminate', [SessionController::class, 'terminate'])
+        ->name('session.terminate');
+
+    Route::delete('/session/{session}', [SessionController::class, 'destroy'])
+        ->name('session.destroy');
+
+    Route::post('/session/{session}/leitner/progress', [SessionController::class, 'saveProgress'])
+        ->name('session.leitner.saveProgress');
+
+    Route::post('/session/{session}/pomodoro/progress', [SessionController::class, 'savePomodoroProgress'])
+        ->name('session.pomodoro.saveProgress');
+
     Route::post('/prompt/generate', [PromptController::class, 'generate'])
         ->name('prompt.generate');
 
@@ -45,20 +55,22 @@ Route::middleware(['auth', 'verified', 'check.session.expiry'])->group(function 
     Route::get('/profile', function (Illuminate\Http\Request $request) {
         return Inertia::render('Profile/Edit', [
             'mustVerifyEmail' => false,
-            'status' => session('status'),
-            'user' => $request->user(),
+            'status'          => session('status'),
+            'user'            => $request->user(),
         ]);
     })->name('profile');
 
     Route::patch('/profile', function (Illuminate\Http\Request $request) {
         $request->validate([
-            'name' => ['required', 'string', 'max:255'],
-            'email' => ['required', 'string', 'email', 'max:255', 'unique:users,email,' . $request->user()->id],
+            'first_name' => ['required', 'string', 'max:100'],
+            'last_name'  => ['required', 'string', 'max:100'],
+            'email'      => ['required', 'string', 'email', 'max:255', 'unique:users,email,' . $request->user()->id],
         ]);
 
         $request->user()->update([
-            'name' => $request->name,
-            'email' => $request->email,
+            'first_name' => $request->first_name,
+            'last_name'  => $request->last_name,
+            'email'      => $request->email,
         ]);
 
         return back()->with('status', 'profile-updated');

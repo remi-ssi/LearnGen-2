@@ -68,24 +68,125 @@ class SessionController extends Controller
         }
     }
 
+    public function dashboard(Request $request)
+    {
+        $userId = (int) $request->user()->getAuthIdentifier();
+
+        $recentSessions = DB::table('study_sessions')
+            ->join('materials', 'materials.material_id', '=', 'study_sessions.material_id')
+            ->leftJoin('pomodoro', 'pomodoro.session_id', '=', 'study_sessions.session_id')
+            ->leftJoin('leitner', 'leitner.session_id', '=', 'study_sessions.session_id')
+            ->where('study_sessions.user_id', $userId)
+            ->whereIn('study_sessions.status', ['completed', 'terminated', 'cancelled', 'canceled'])
+            ->orderByDesc('study_sessions.created_at')
+            ->select([
+                'study_sessions.session_id',
+                'study_sessions.session_type',
+                'study_sessions.status',
+                'study_sessions.created_at',
+                'study_sessions.completed_at',
+                'materials.title',
+                'pomodoro.duration as pomodoro_duration',
+                'pomodoro.session_data as pomodoro_session_data',
+                'leitner.session_data as leitner_session_data',
+            ])
+            ->limit(5)
+            ->get()
+            ->map(fn ($session) => $this->formatSessionCard($session));
+
+        $startOfWeek = Carbon::now()->startOfWeek();
+        $endOfWeek = Carbon::now()->endOfWeek();
+
+        $weekSessions = DB::table('study_sessions')
+            ->leftJoin('pomodoro', 'pomodoro.session_id', '=', 'study_sessions.session_id')
+            ->leftJoin('leitner', 'leitner.session_id', '=', 'study_sessions.session_id')
+            ->where('study_sessions.user_id', $userId)
+            ->whereBetween('study_sessions.created_at', [$startOfWeek, $endOfWeek])
+            ->get();
+
+        $days = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+        $weekData = [];
+        $totalMinutes = 0;
+        $pomodoroCount = 0;
+        $leitnerCount = 0;
+
+        foreach ($days as $day) {
+            $weekData[$day] = ['planned' => 0, 'actual' => 0];
+        }
+
+        foreach ($weekSessions as $session) {
+            $day = Carbon::parse($session->created_at)->format('D');
+            
+            $data = $this->decodeSessionData($session->pomodoro_session_data ?? $session->leitner_session_data ?? $session->session_data ?? null);
+            
+            $plannedDuration = (int) ($session->pomodoro_duration ?? $data['totalDuration'] ?? 0);
+            
+            $actualDuration = 0;
+            
+            if (in_array(strtolower($session->status), ['completed', 'terminated', 'cancelled', 'canceled'])) {
+                if ($session->session_type === 'pomodoro') {
+                    $pomodoroCount++;
+                    $actualDuration = $plannedDuration;
+                } else {
+                    $leitnerCount++;
+                    $actualDuration = $plannedDuration;
+                }
+                $totalMinutes += $actualDuration;
+            }
+
+            if (isset($weekData[$day])) {
+                $weekData[$day]['planned'] += $plannedDuration / 60;
+                $weekData[$day]['actual'] += $actualDuration / 60;
+            }
+        }
+        
+        $weekDataArray = [];
+        foreach ($days as $i => $day) {
+            $date = Carbon::now()->startOfWeek()->addDays($i);
+            $weekDataArray[] = [
+                'day' => $date->format('j M'),
+                'planned' => round($weekData[$day]['planned'], 1),
+                'actual' => round($weekData[$day]['actual'], 1)
+            ];
+        }
+
+        $topTechnique = 'None';
+        if ($pomodoroCount > 0 || $leitnerCount > 0) {
+            $topTechnique = $pomodoroCount >= $leitnerCount ? 'Pomodoro' : 'Leitner';
+        }
+
+        $hours = floor($totalMinutes / 60);
+        $minutes = $totalMinutes % 60;
+        $timeSpent = "{$hours}h {$minutes}m";
+
+        return Inertia::render('Dashboard', [
+            'recentSessions' => $recentSessions,
+            'weekData' => $weekDataArray,
+            'stats' => [
+                'timeSpent' => $timeSpent,
+                'topTechnique' => $topTechnique
+            ]
+        ]);
+    }
+
     public function index(Request $request)
     {
         return Inertia::render('Sessions', [
-            'sessions' => $this->sessionsForUser((int) $request->user()->getAuthIdentifier()),
+            'sessions' => $this->sessionsForUser((int) $request->user()->getAuthIdentifier(), activeOnly: true),
         ]);
     }
 
     public function library(Request $request)
     {
         return Inertia::render('Library', [
-            'sessions' => $this->sessionsForUser((int) $request->user()->getAuthIdentifier()),
+            'sessions' => $this->sessionsForUser((int) $request->user()->getAuthIdentifier(), finishedOnly: true),
         ]);
     }
 
     public function history(Request $request)
     {
         return Inertia::render('Library', [
-            'sessions' => $this->sessionsForUser((int) $request->user()->getAuthIdentifier()),
+            'sessions' => $this->sessionsForUser((int) $request->user()->getAuthIdentifier(), finishedOnly: true),
             'title' => 'Session History',
             'description' => 'Review every study session you have generated.',
         ]);
@@ -99,6 +200,7 @@ class SessionController extends Controller
         return Inertia::render('PomodoroSession', [
             'sessionPlan' => $this->decodeSessionData($record->session_data),
             'sessionRecord' => $this->formatSessionCard($record),
+            'from' => $request->query('from', 'sessions'),
         ]);
     }
 
@@ -107,17 +209,25 @@ class SessionController extends Controller
         $record = $this->sessionRecord($request, $session, 'leitner');
         abort_if(!$record, 404);
 
+        if ($record->status === 'pending') {
+            DB::table('study_sessions')
+                ->where('session_id', $session)
+                ->update(['status' => 'in_progress']);
+            $record->status = 'in_progress';
+        }
+
         $sessionData = $this->decodeSessionData($record->session_data);
 
         return Inertia::render('LeitnerSession', [
             'sessionPlan' => $sessionData,           // Pass full decoded data
             'sessionRecord' => $this->formatSessionCard($record),
+            'from' => $request->query('from', 'sessions'),
         ]);
     }
 
-    protected function sessionsForUser(int $userId): array
+    protected function sessionsForUser(int $userId, bool $finishedOnly = false, bool $activeOnly = false): array
     {
-        return DB::table('study_sessions')
+        $query = DB::table('study_sessions')
             ->join('materials', 'materials.material_id', '=', 'study_sessions.material_id')
             ->leftJoin('pomodoro', 'pomodoro.session_id', '=', 'study_sessions.session_id')
             ->leftJoin('leitner', 'leitner.session_id', '=', 'study_sessions.session_id')
@@ -133,8 +243,15 @@ class SessionController extends Controller
                 'pomodoro.duration as pomodoro_duration',
                 'pomodoro.session_data as pomodoro_session_data',
                 'leitner.session_data as leitner_session_data',
-            ])
-            ->get()
+            ]);
+
+        if ($finishedOnly) {
+            $query->whereIn('study_sessions.status', ['completed', 'terminated', 'cancelled', 'canceled']);
+        } elseif ($activeOnly) {
+            $query->whereNotIn('study_sessions.status', ['completed', 'terminated', 'cancelled', 'canceled']);
+        }
+
+        return $query->get()
             ->map(fn ($session) => $this->formatSessionCard($session))
             ->all();
     }
@@ -189,13 +306,67 @@ class SessionController extends Controller
         $duration = (int) ($session->pomodoro_duration ?? $data['totalDuration'] ?? 0);
         $status = $this->formatStatus((string) $session->status);
 
+        $progress = $status === 'Completed' ? 100 : 0;
+        $progressText = null;
+
+        if ($type === 'leitner' && isset($data['cards']) && is_array($data['cards'])) {
+            $totalCards = count($data['cards']);
+            if ($totalCards > 0) {
+                $mastered = 0;
+                foreach ($data['cards'] as $card) {
+                    if (isset($card['box']) && $card['box'] == 4) {
+                        $mastered++;
+                    }
+                }
+                $progress = (int) round(($mastered / $totalCards) * 100);
+                $progressText = "{$mastered}/{$totalCards} Mastered";
+            }
+        } elseif ($type === 'pomodoro' && $status !== 'Completed') {
+            $phases = $data['phases'] ?? $data['sessions'] ?? [];
+            if (is_array($phases) && count($phases) > 0) {
+                $currentPhaseIndex = (int) ($data['currentPhaseIndex'] ?? 0);
+                
+                $totalSeconds = 0;
+                foreach ($phases as $phase) {
+                    $t = strtolower($phase['type'] ?? 'task');
+                    $defaultDur = $t === 'break' ? 5 : 25;
+                    $totalSeconds += max(1, (int) ($phase['duration'] ?? $defaultDur)) * 60;
+                }
+
+                $elapsedSeconds = 0;
+                for ($i = 0; $i < $currentPhaseIndex; $i++) {
+                    if (isset($phases[$i])) {
+                        $t = strtolower($phases[$i]['type'] ?? 'task');
+                        $defaultDur = $t === 'break' ? 5 : 25;
+                        $elapsedSeconds += max(1, (int) ($phases[$i]['duration'] ?? $defaultDur)) * 60;
+                    }
+                }
+                
+                if (isset($phases[$currentPhaseIndex])) {
+                    $t = strtolower($phases[$currentPhaseIndex]['type'] ?? 'task');
+                    $defaultDur = $t === 'break' ? 5 : 25;
+                    $currentPhaseDuration = max(1, (int) ($phases[$currentPhaseIndex]['duration'] ?? $defaultDur)) * 60;
+                    $secondsLeft = isset($data['secondsLeft']) ? (int) $data['secondsLeft'] : $currentPhaseDuration;
+                    
+                    $elapsedSeconds += ($currentPhaseDuration - $secondsLeft);
+                }
+                
+                if ($totalSeconds > 0) {
+                    $progress = (int) round(($elapsedSeconds / $totalSeconds) * 100);
+                }
+                
+                $progress = max(0, min(100, $progress));
+            }
+        }
+
         return [
             'id' => (int) $session->session_id,
             'title' => (string) ($data['title'] ?? $session->title ?? 'Untitled Session'),
             'technique' => $type === 'pomodoro' ? 'Pomodoro Technique' : 'Leitner System',
             'type' => $type,
             'date' => Carbon::parse($session->created_at)->format('F j, Y'),
-            'progress' => $status === 'Completed' ? 100 : 0,
+            'progress' => $progress,
+            'progressText' => $progressText,
             'duration' => $duration > 0 ? "{$duration} mins" : 'Not timed yet',
             'status' => $status,
             'href' => route($type === 'pomodoro' ? 'sessions.pomodoro.show' : 'sessions.leitner.show', ['session' => $session->session_id]),
@@ -215,7 +386,7 @@ class SessionController extends Controller
     {
         try {
             $userId = (int) $request->user()->getAuthIdentifier();
-            
+
             $updated = DB::table('study_sessions')
                 ->where('session_id', $session)
                 ->where('user_id', $userId)
@@ -228,10 +399,187 @@ class SessionController extends Controller
                 return response()->json(['message' => 'Session not found'], 404);
             }
 
+            // Persist final card state if provided (Leitner sessions)
+            $cards = $request->input('cards');
+            $reviewTurn = $request->input('reviewTurn');
+
+            if (!is_null($cards)) {
+                $existingData = DB::table('leitner')
+                    ->where('session_id', $session)
+                    ->value('session_data');
+
+                $decoded = is_string($existingData) ? (json_decode($existingData, true) ?? []) : [];
+                $decoded['cards'] = $cards;
+                $decoded['reviewTurn'] = $reviewTurn ?? ($decoded['reviewTurn'] ?? 0);
+
+                DB::table('leitner')
+                    ->where('session_id', $session)
+                    ->update(['session_data' => json_encode($decoded)]);
+
+                foreach ($cards as $card) {
+                    if (isset($card['id'], $card['box'])) {
+                        DB::table('leitner_tasks')
+                            ->where('session_id', $session)
+                            ->where('order_no', $card['id'])
+                            ->update([
+                                'box_level' => $card['box'],
+                                'reviewed_at' => Carbon::now(),
+                            ]);
+                    }
+                }
+            }
+
             return response()->json(['message' => 'Session completed successfully']);
         } catch (\Throwable $e) {
             return response()->json([
                 'message' => 'Failed to complete session',
+                'error' => $e->getMessage(),
+            ], 500);
+        }
+    }
+
+    public function saveProgress(Request $request, int $session)
+    {
+        try {
+            $userId = (int) $request->user()->getAuthIdentifier();
+
+            // Verify the session belongs to this user and is a leitner session
+            $exists = DB::table('study_sessions')
+                ->where('session_id', $session)
+                ->where('user_id', $userId)
+                ->where('session_type', 'leitner')
+                ->exists();
+
+            if (!$exists) {
+                return response()->json(['message' => 'Session not found'], 404);
+            }
+
+            $cards = $request->input('cards');
+            $reviewTurn = $request->input('reviewTurn', 0);
+
+            if (!is_array($cards)) {
+                return response()->json(['message' => 'Invalid card data'], 422);
+            }
+
+            // Merge into existing session_data to preserve other fields (title, overview, etc.)
+            $existingData = DB::table('leitner')
+                ->where('session_id', $session)
+                ->value('session_data');
+
+            $decoded = is_string($existingData) ? (json_decode($existingData, true) ?? []) : [];
+            $decoded['cards'] = $cards;
+            $decoded['reviewTurn'] = $reviewTurn;
+
+            DB::table('leitner')
+                ->where('session_id', $session)
+                ->update(['session_data' => json_encode($decoded)]);
+
+            foreach ($cards as $card) {
+                if (isset($card['id'], $card['box'])) {
+                    DB::table('leitner_tasks')
+                        ->where('session_id', $session)
+                        ->where('order_no', $card['id'])
+                        ->update([
+                            'box_level' => $card['box'],
+                            'reviewed_at' => Carbon::now(),
+                        ]);
+                }
+            }
+
+            return response()->json(['message' => 'Progress saved']);
+        } catch (\Throwable $e) {
+            return response()->json([
+                'message' => 'Failed to save progress',
+                'error' => $e->getMessage(),
+            ], 500);
+        }
+    }
+
+    public function savePomodoroProgress(Request $request, int $session)
+    {
+        try {
+            $userId = (int) $request->user()->getAuthIdentifier();
+
+            // Verify the session belongs to this user and is a pomodoro session
+            $exists = DB::table('study_sessions')
+                ->where('session_id', $session)
+                ->where('user_id', $userId)
+                ->where('session_type', 'pomodoro')
+                ->exists();
+
+            if (!$exists) {
+                return response()->json(['message' => 'Session not found'], 404);
+            }
+
+            $currentPhaseIndex = $request->input('currentPhaseIndex', 0);
+            $secondsLeft = $request->input('secondsLeft');
+
+            $existingData = DB::table('pomodoro')
+                ->where('session_id', $session)
+                ->value('session_data');
+
+            $decoded = is_string($existingData) ? (json_decode($existingData, true) ?? []) : [];
+            $decoded['currentPhaseIndex'] = $currentPhaseIndex;
+            if ($secondsLeft !== null) {
+                $decoded['secondsLeft'] = $secondsLeft;
+            }
+
+            DB::table('pomodoro')
+                ->where('session_id', $session)
+                ->update(['session_data' => json_encode($decoded)]);
+
+            return response()->json(['message' => 'Progress saved']);
+        } catch (\Throwable $e) {
+            return response()->json([
+                'message' => 'Failed to save progress',
+                'error' => $e->getMessage(),
+            ], 500);
+        }
+    }
+
+    public function terminate(Request $request, int $session)
+    {
+        try {
+            $userId = (int) $request->user()->getAuthIdentifier();
+
+            $updated = DB::table('study_sessions')
+                ->where('session_id', $session)
+                ->where('user_id', $userId)
+                ->update([
+                    'status' => 'terminated',
+                ]);
+
+            if ($updated === 0) {
+                return response()->json(['message' => 'Session not found'], 404);
+            }
+
+            return response()->json(['message' => 'Session terminated successfully']);
+        } catch (\Throwable $e) {
+            return response()->json([
+                'message' => 'Failed to terminate session',
+                'error' => $e->getMessage(),
+            ], 500);
+        }
+    }
+
+    public function destroy(Request $request, int $session)
+    {
+        try {
+            $userId = (int) $request->user()->getAuthIdentifier();
+
+            $deleted = DB::table('study_sessions')
+                ->where('session_id', $session)
+                ->where('user_id', $userId)
+                ->delete();
+
+            if ($deleted === 0) {
+                return response()->json(['message' => 'Session not found'], 404);
+            }
+
+            return response()->json(['message' => 'Session deleted successfully']);
+        } catch (\Throwable $e) {
+            return response()->json([
+                'message' => 'Failed to delete session',
                 'error' => $e->getMessage(),
             ], 500);
         }

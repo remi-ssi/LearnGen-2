@@ -1,6 +1,6 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import AuthenticatedLayout from '@/Components/AuthenticatedLayout';
-import { Head, Link } from '@inertiajs/react';
+import { Head, Link, usePage } from '@inertiajs/react';
 
 const GENERATED_LEITNER_SESSION_KEY = 'learngen.generatedLeitnerSession';
 
@@ -72,6 +72,7 @@ function normalizeSession(plan) {
         overview: String(plan?.overview ?? DEFAULT_SESSION.overview),
         focusAreas: Array.isArray(plan?.focusAreas) ? plan.focusAreas.map(String) : [],
         cardCount: Number(plan?.cardCount) || cards.length,
+        reviewTurn: Number.isFinite(Number(plan?.reviewTurn)) ? Number(plan.reviewTurn) : 0,
         cards,
     };
 }
@@ -135,13 +136,22 @@ function getNextReviewTurn(cards, reviewTurn) {
 
 export default function LeitnerSession({ sessionPlan: initialSessionPlan = null, sessionRecord = null }) {
     const [revealed, setRevealed] = useState(false);
-    const [reviewTurn, setReviewTurn] = useState(0);
     const [sessionPlan] = useState(() => loadSessionPlan(initialSessionPlan));
     const [cards, setCards] = useState(sessionPlan.cards);
+    // Restore reviewTurn from last saved state if available
+    const [reviewTurn, setReviewTurn] = useState(() => {
+        const saved = loadSessionPlan(initialSessionPlan);
+        return Number.isFinite(Number(saved?.reviewTurn)) ? Number(saved.reviewTurn) : 0;
+    });
     const [showHow, setShowHow] = useState(false);
     const [isCompleting, setIsCompleting] = useState(false);
     const [isCompleted, setIsCompleted] = useState(false);
     const [errorMessage, setErrorMessage] = useState(null);
+    const saveTimerRef = useRef(null);
+    const { url, props } = usePage();
+    const from = props.from || 'sessions';
+    const exitHref = from === 'library' ? route('library') : route('sessions');
+    const isViewOnly = ['Completed', 'Terminated'].includes(sessionRecord?.status);
 
     const currentCard = getCurrentCard(cards, reviewTurn);
     const boxes = getBoxSummary(cards);
@@ -150,16 +160,38 @@ export default function LeitnerSession({ sessionPlan: initialSessionPlan = null,
     const totalMastered = boxes.find((b) => b.id === 4)?.count ?? 0;
     const dueCount = cards.filter((card) => card.nextReviewTurn <= reviewTurn).length;
     const progressPct = totalCards > 0 ? Math.round((totalMastered / totalCards) * 100) : 0;
+    const isAllMastered = totalCards > 0 && totalMastered === totalCards;
 
     // Extract session ID from session record
     const sessionId = sessionRecord?.id;
 
+    // Auto-save card progress to the server (debounced 400 ms)
+    const saveProgressToServer = (latestCards, latestReviewTurn) => {
+        if (!sessionId) return;
+
+        if (saveTimerRef.current) {
+            clearTimeout(saveTimerRef.current);
+        }
+
+        saveTimerRef.current = setTimeout(async () => {
+            try {
+                await window.axios.post(
+                    route('session.leitner.saveProgress', { session: sessionId }),
+                    { cards: latestCards, reviewTurn: latestReviewTurn }
+                );
+            } catch {
+                // Silent fail — progress will be retried on next answer
+            }
+        }, 400);
+    };
+
     useEffect(() => {
         if (!currentCard && cards.length > 0) {
+            if (isAllMastered) return;
             setReviewTurn(getNextReviewTurn(cards, reviewTurn));
             setRevealed(false);
         }
-    }, [cards, currentCard, reviewTurn]);
+    }, [cards, currentCard, reviewTurn, isAllMastered]);
 
     const handleCompleteSession = async () => {
         if (!sessionId) {
@@ -167,20 +199,18 @@ export default function LeitnerSession({ sessionPlan: initialSessionPlan = null,
             return;
         }
 
+        // Flush any pending debounced save before completing
+        if (saveTimerRef.current) {
+            clearTimeout(saveTimerRef.current);
+        }
+
         setIsCompleting(true);
         setErrorMessage(null);
         try {
-            const response = await fetch(route('session.complete', { session: sessionId }), {
-                method: 'POST',
-                headers: {
-                    'Content-Type': 'application/json',
-                    'X-CSRF-Token': document.querySelector('meta[name="csrf-token"]')?.content,
-                },
-            });
-
-            if (!response.ok) {
-                throw new Error('Failed to complete session');
-            }
+            await window.axios.post(
+                route('session.complete', { session: sessionId }),
+                { cards, reviewTurn }
+            );
 
             setIsCompleted(true);
         } catch (error) {
@@ -191,30 +221,43 @@ export default function LeitnerSession({ sessionPlan: initialSessionPlan = null,
         }
     };
 
+    useEffect(() => {
+        if (isAllMastered && !isCompleted && !isCompleting && sessionId && sessionRecord?.status !== 'Completed') {
+            handleCompleteSession();
+        }
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [isAllMastered, isCompleted, isCompleting, sessionId]);
+
     const handleAnswer = (result) => {
         if (!currentCard) {
             return;
         }
 
-        setCards((previousCards) => previousCards.map((card) => {
+        const nextTurn = reviewTurn + 1;
+
+        const updatedCards = cards.map((card) => {
             if (card.id !== currentCard.id) {
                 return card;
             }
 
             const nextBox =
                 result === 'easy' ? Math.min(card.box + 1, 4) :
-                result === 'hard' ? card.box :
-                1;
+                    result === 'hard' ? card.box :
+                        1;
 
             return {
                 ...card,
                 box: nextBox,
                 nextReviewTurn: reviewTurn + BOX_INTERVALS[nextBox],
             };
-        }));
+        });
 
+        setCards(updatedCards);
         setRevealed(false);
-        setReviewTurn((turn) => turn + 1);
+        setReviewTurn(nextTurn);
+
+        // Persist card state after every answer
+        saveProgressToServer(updatedCards, nextTurn);
     };
 
     if (isCompleted) {
@@ -222,7 +265,7 @@ export default function LeitnerSession({ sessionPlan: initialSessionPlan = null,
             <AuthenticatedLayout>
                 <Head title="Session Completed" />
 
-                <div className="min-h-screen bg-brand-deep px-8 py-10 flex items-center justify-center relative overflow-hidden">
+                <div className="min-h-screen bg-brand-deep px-8 py-10 flex items-center justify-center relative">
                     <div className="hero-grid-bg absolute inset-0 opacity-70 pointer-events-none" />
 
                     <div className="mx-auto max-w-2xl relative z-10 w-full animate-scale-in">
@@ -230,14 +273,14 @@ export default function LeitnerSession({ sessionPlan: initialSessionPlan = null,
                             <div className="mb-8 flex justify-center">
                                 <div className="flex h-24 w-24 items-center justify-center rounded-full bg-green-500/10 border-[3.5px] border-green-400 shadow-[0_0_20px_rgba(74,222,128,0.2)]">
                                     <svg className="h-12 w-12 text-green-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                        <path 
-                                            strokeLinecap="round" 
-                                            strokeLinejoin="round" 
-                                            strokeWidth={3.5} 
+                                        <path
+                                            strokeLinecap="round"
+                                            strokeLinejoin="round"
+                                            strokeWidth={3.5}
                                             strokeDasharray="40"
                                             strokeDashoffset="40"
                                             className="animate-draw-check"
-                                            d="M5 13l4 4L19 7" 
+                                            d="M5 13l4 4L19 7"
                                         />
                                     </svg>
                                 </div>
@@ -259,7 +302,7 @@ export default function LeitnerSession({ sessionPlan: initialSessionPlan = null,
 
                             <div className="flex gap-4">
                                 <Link
-                                    href={route('sessions')}
+                                    href={exitHref}
                                     className="flex-1 rounded-xl border border-brand-pale/10 bg-brand-surface/30 px-6 py-3.5 text-sm font-bold text-brand-pale transition-all hover:bg-brand-surface/50 hover:border-brand-accent/30 text-center"
                                 >
                                     Back to Sessions
@@ -282,7 +325,7 @@ export default function LeitnerSession({ sessionPlan: initialSessionPlan = null,
         <AuthenticatedLayout>
             <Head title={sessionPlan.title} />
 
-            <div className="min-h-screen bg-brand-deep px-8 py-10 relative overflow-hidden">
+            <div className="min-h-screen bg-brand-deep px-8 py-10 relative">
                 <div className="hero-grid-bg absolute inset-0 opacity-70 pointer-events-none" />
 
                 <div className="mx-auto max-w-screen-xl relative z-10">
@@ -313,6 +356,10 @@ export default function LeitnerSession({ sessionPlan: initialSessionPlan = null,
                     <div className="mb-8 flex flex-wrap items-end justify-between gap-6">
                         <div>
                             <p className="flex items-center gap-2 text-xs sm:text-sm text-brand-pale/40 font-bold uppercase tracking-widest">
+                                <Link href={exitHref} className="flex items-center gap-1 text-brand-pale/60 hover:text-brand-accent transition-colors">
+                                    <svg className="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M10 19l-7-7m0 0l7-7m-7 7h18" /></svg>
+                                    Exit
+                                </Link>
                                 <span>•</span> Study Technique
                             </p>
                             <h1 className="mt-1 text-3xl sm:text-4xl font-extrabold tracking-tight text-brand-pale font-display">
@@ -320,11 +367,22 @@ export default function LeitnerSession({ sessionPlan: initialSessionPlan = null,
                             </h1>
                         </div>
 
+                        {isViewOnly && (
+                            <div className="w-full mb-2 rounded-2xl border border-amber-500/25 bg-amber-950/25 p-4 text-xs sm:text-sm text-amber-400 flex items-start gap-3 shadow-md backdrop-blur-md">
+                                <svg className="h-5 w-5 text-amber-400 shrink-0 mt-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+                                </svg>
+                                <div>
+                                    <strong className="font-bold">View Only:</strong> This session has ended. You can view the cards but cannot make progress.
+                                </div>
+                            </div>
+                        )}
+
                         <div className="flex items-center gap-5 flex-wrap">
                             <div className="min-w-[240px]">
                                 <div className="flex justify-between text-xs sm:text-sm font-semibold text-brand-pale mb-1.5 uppercase tracking-wider">
-                                    <span>Deck Progress</span>
-                                    <span className="text-brand-accent font-bold">{progressPct}% Completed</span>
+
+                                    <span className="text-brand-accent font-bold"> Deck Progress:<span className="text-white"> {progressPct}% </span> Completed</span>
                                 </div>
                                 <div className="h-2.5 w-full overflow-hidden rounded-full bg-brand-surface/40 border border-brand-pale/5">
                                     <div
@@ -417,21 +475,21 @@ export default function LeitnerSession({ sessionPlan: initialSessionPlan = null,
                             <div className="flex gap-3 mt-8">
                                 <button
                                     onClick={() => handleAnswer('again')}
-                                    disabled={!revealed}
+                                    disabled={!revealed || isViewOnly}
                                     className="flex-1 rounded-xl bg-red-500/10 border border-red-500/20 py-3.5 text-xs sm:text-sm font-bold text-red-400 transition-all hover:bg-red-500/20 hover:text-red-300 hover:shadow-[0_0_12px_rgba(239,68,68,0.2)] disabled:opacity-30 disabled:pointer-events-none"
                                 >
                                     Again
                                 </button>
                                 <button
                                     onClick={() => handleAnswer('hard')}
-                                    disabled={!revealed}
+                                    disabled={!revealed || isViewOnly}
                                     className="flex-1 rounded-xl bg-orange-500/10 border border-orange-500/20 py-3.5 text-xs sm:text-sm font-bold text-orange-400 transition-all hover:bg-orange-500/20 hover:text-orange-300 hover:shadow-[0_0_12px_rgba(249,115,22,0.2)] disabled:opacity-30 disabled:pointer-events-none"
                                 >
                                     Hard
                                 </button>
                                 <button
                                     onClick={() => handleAnswer('easy')}
-                                    disabled={!revealed}
+                                    disabled={!revealed || isViewOnly}
                                     className="flex-1 rounded-xl bg-green-500/10 border border-green-500/20 py-3.5 text-xs sm:text-sm font-bold text-green-400 transition-all hover:bg-green-500/20 hover:text-green-300 hover:shadow-[0_0_12px_rgba(34,197,94,0.2)] disabled:opacity-30 disabled:pointer-events-none"
                                 >
                                     Easy
@@ -447,18 +505,20 @@ export default function LeitnerSession({ sessionPlan: initialSessionPlan = null,
                             <p className="mt-2 text-sm text-brand-pale/60 max-w-md mx-auto leading-relaxed">The queue is spaced by Leitner intervals. When card intervals pass, they will return to the active review queue.</p>
                             <div className="mt-8 flex justify-center gap-4">
                                 <Link
-                                    href={route('sessions')}
+                                    href={exitHref}
                                     className="rounded-xl border border-brand-pale/10 bg-brand-surface/30 px-5 py-2.5 text-xs sm:text-sm font-bold text-brand-pale transition-all hover:border-brand-accent/30 hover:bg-brand-surface/50"
                                 >
                                     Back to Sessions
                                 </Link>
-                                <button
-                                    onClick={handleCompleteSession}
-                                    disabled={isCompleting}
-                                    className="rounded-xl bg-green-600 hover:bg-green-500 text-white px-7 py-2.5 text-xs sm:text-sm font-bold transition-all shadow-[0_0_15px_rgba(34,197,94,0.3)] hover:-translate-y-0.5 duration-300 disabled:opacity-50 disabled:pointer-events-none"
-                                >
-                                    {isCompleting ? 'Completing...' : 'Complete Session'}
-                                </button>
+                                {!isViewOnly && (
+                                    <button
+                                        onClick={handleCompleteSession}
+                                        disabled={isCompleting}
+                                        className="rounded-xl bg-green-600 hover:bg-green-500 text-white px-7 py-2.5 text-xs sm:text-sm font-bold transition-all shadow-[0_0_15px_rgba(34,197,94,0.3)] hover:-translate-y-0.5 duration-300 disabled:opacity-50 disabled:pointer-events-none"
+                                    >
+                                        {isCompleting ? 'Completing...' : 'Complete Session'}
+                                    </button>
+                                )}
                             </div>
                         </div>
                     )}

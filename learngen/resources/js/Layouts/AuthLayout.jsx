@@ -1,6 +1,7 @@
 import { Head, Link } from '@inertiajs/react';
 import { CubeLogoSmall } from '@/Components/ApplicationLogo';  
 import { ArrowLeft } from 'lucide-react';
+import ThemeToggle from '@/Components/ThemeToggle';
 
 export default function AuthLayout({ title, children }) {
     return (
@@ -15,13 +16,16 @@ export default function AuthLayout({ title, children }) {
                     </span>
                 </Link>
 
-                <Link 
-                    href={route('home')} 
-                    className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-brand-pale/60 hover:text-brand-pale transition-colors duration-300 no-underline"
-                >
-                    <ArrowLeft className="h-4 w-4" />
-                    <span className="hidden sm:inline">Back to home</span>
-                </Link>
+                <div className="flex items-center gap-4">
+                    <ThemeToggle />
+                    <Link 
+                        href={route('home')} 
+                        className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-brand-pale/60 hover:text-brand-pale transition-colors duration-300 no-underline"
+                    >
+                        <ArrowLeft className="h-4 w-4" />
+                        <span className="hidden sm:inline">Back to home</span>
+                    </Link>
+                </div>
             </nav>
 
             <div className="min-h-screen bg-brand-deep pt-16 flex items-center justify-center px-4 sm:px-6 relative overflow-hidden">

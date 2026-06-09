@@ -202,7 +202,7 @@ export default function LeitnerSession() {
         <AuthenticatedLayout>
             <Head title="Session History" />
 
-            <div className="min-h-screen bg-brand-deep font-sans relative overflow-hidden">
+            <div className="min-h-screen bg-brand-deep font-sans relative">
                 <div className="hero-grid-bg absolute inset-0 opacity-70 pointer-events-none" />
 
                 {/* Sticky header */}

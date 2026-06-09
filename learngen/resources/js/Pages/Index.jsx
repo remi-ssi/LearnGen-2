@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import { Head } from '@inertiajs/react';
 import CubeLogo, { CubeLogoSmall } from '@/Components/ApplicationLogo';
+import ThemeToggle from '@/Components/ThemeToggle';
 
 function PipelineStep({ number, title, description, icon }) {
   return (
@@ -51,7 +52,7 @@ function SmallFeatureCard({ title, description, icon, bordered = false }) {
   return (
     <div
       className={`border-t md:border-t-0 md:border-l border-transparent px-5 py-6 sm:px-7 sm:py-7 md:px-9 md:py-8 transition-colors hover:bg-brand-surface/20 ${bordered ? 'md:border-l-brand-pale/10' : ''}`}
-      style={{ background: 'rgba(26,13,46,0.30)' }}
+      style={{ background: 'var(--landing-card-bg)' }}
     >
       <div className="mb-4 flex h-9 w-9 items-center justify-center rounded-lg bg-brand-surface/30 text-brand-accent">
         {icon}
@@ -114,6 +115,7 @@ export default function Welcome() {
         </ul>
 
         <div className="hidden md:flex items-center gap-4">
+          <ThemeToggle />
           <a href={route('login', undefined, false)} className="text-xs text-brand-pale/70 hover:text-brand-pale transition-colors font-medium">
             Log in
           </a>
@@ -122,22 +124,25 @@ export default function Welcome() {
           </a>
         </div>
 
-        {/* Mobile menu button */}
-        <button
-          onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-          className="md:hidden flex h-10 w-10 items-center justify-center rounded-lg border border-brand-pale/10 text-brand-pale hover:bg-brand-surface/20 transition-colors"
-          aria-label="Toggle Navigation Menu"
-        >
-          {mobileMenuOpen ? (
-            <svg className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
-            </svg>
-          ) : (
-            <svg className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 6h16M4 12h16m-7 6h7" />
-            </svg>
-          )}
-        </button>
+        {/* Mobile buttons */}
+        <div className="flex md:hidden items-center gap-2">
+          <ThemeToggle />
+          <button
+            onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
+            className="flex h-10 w-10 items-center justify-center rounded-lg border border-brand-pale/10 text-brand-pale hover:bg-brand-surface/20 transition-colors"
+            aria-label="Toggle Navigation Menu"
+          >
+            {mobileMenuOpen ? (
+              <svg className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+              </svg>
+            ) : (
+              <svg className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 6h16M4 12h16m-7 6h7" />
+              </svg>
+            )}
+          </button>
+        </div>
       </nav>
 
       {/* Mobile Drawer */}
@@ -295,10 +300,10 @@ export default function Welcome() {
       <section className="reveal opacity-0 mx-6 sm:mx-8 md:mx-12 lg:mx-32 my-24 rounded-[var(--radius-lg)] border border-brand-pale/10 bg-brand-surface/10 p-8 sm:p-12 md:p-16 relative overflow-hidden">
         <div
           className="absolute -right-20 -top-20 h-80 w-80 rounded-full animate-float pointer-events-none"
-          style={{ background: 'radial-gradient(circle, rgba(155,111,212,0.18) 0%, rgba(15,8,32,0) 70%)' }}
+          style={{ background: 'var(--landing-glow-1)' }}
         />
         <div className="absolute -left-20 -bottom-20 h-80 w-80 rounded-full animate-float pointer-events-none"
-          style={{ background: 'radial-gradient(circle, rgba(67,40,102,0.2) 0%, rgba(15,8,32,0) 70%)', animationDelay: '2s' }}
+          style={{ background: 'var(--landing-glow-2)', animationDelay: '2s' }}
         />
 
         <div className="grid grid-cols-1 gap-8 md:grid-cols-[1fr_auto] md:items-center relative z-10">

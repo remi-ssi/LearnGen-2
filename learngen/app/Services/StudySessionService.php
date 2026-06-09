@@ -24,6 +24,11 @@ class StudySessionService
 {
     $storedPath = null;
 
+    \Log::info('Session generation started', [
+        'technique' => $validated['technique'] ?? 'unknown',
+        'userId'    => $userId,
+    ]);
+
     try {
         $storedPath = $this->storeMaterialFile($file, $userId);
         $extractedText = $this->extractor->extract($file);
@@ -41,6 +46,34 @@ class StudySessionService
         // Ensure sessionData is always an array
         if (is_string($sessionData)) {
             $sessionData = json_decode($sessionData, true) ?? [];
+        }
+
+        // Log what Gemini returned so we can diagnose empty phases
+        \Log::info('Gemini raw response', [
+            'full_text' => $result['text'] ?? '',
+        ]);
+        \Log::info('Normalized sessionData keys', [
+            'keys'         => array_keys($sessionData),
+            'phases_count' => count($sessionData['phases'] ?? []),
+            'sessions_count' => count($sessionData['sessions'] ?? []),
+        ]);
+
+        // Validate AI output BEFORE touching the database.
+        // If the content is missing, abort — no rows will be written.
+        if ($validated['technique'] === 'pomodoro') {
+            $phases = $sessionData['phases'] ?? $sessionData['sessions'] ?? [];
+            if (empty($phases)) {
+                throw new \RuntimeException(
+                    'The AI could not generate a valid Pomodoro session plan. Please try again.'
+                );
+            }
+        } elseif ($validated['technique'] === 'leitner') {
+            $cards = $sessionData['cards'] ?? $sessionData['flashcards'] ?? [];
+            if (empty($cards)) {
+                throw new \RuntimeException(
+                    'The AI could not generate any flashcards. Please try again.'
+                );
+            }
         }
 
         return DB::transaction(function () use ($userId, $validated, $storedPath, $extractedText, $sessionData, $result) {

@@ -1,7 +1,9 @@
 import AuthenticatedLayout from '@/Components/AuthenticatedLayout';
-import { Head, Link } from '@inertiajs/react';
-import { Plus, Filter, ArrowUpDown, BookOpen, Clock, ChevronRight } from 'lucide-react';
-import { useState } from 'react';
+import { Head, Link, router } from '@inertiajs/react';
+import { Plus, Filter, ArrowUpDown, BookOpen, Clock, ChevronRight, ChevronDown, MoreVertical, Trash2, Ban, AlertTriangle } from 'lucide-react';
+import { useState, useCallback, useRef, useEffect } from 'react';
+import Modal from '@/Components/Modal';
+import axios from 'axios';
 
 const statusStyles = {
     'In Progress': {
@@ -24,7 +26,90 @@ const statusStyles = {
     },
 };
 
-function ProgressBar({ value }) {
+function CustomSelect({ icon: Icon, label, options, value, onChange }) {
+    const [open, setOpen] = useState(false);
+    const ref = useRef(null);
+
+    useEffect(() => {
+        const handleClickOutside = (event) => {
+            if (ref.current && !ref.current.contains(event.target)) {
+                setOpen(false);
+            }
+        };
+        document.addEventListener('mousedown', handleClickOutside);
+        return () => document.removeEventListener('mousedown', handleClickOutside);
+    }, []);
+
+    return (
+        <div ref={ref} className="relative flex items-center gap-2 bg-brand-surface/20 border border-brand-pale/10 rounded-xl px-4 shadow-sm h-[42px] cursor-pointer select-none" onClick={() => setOpen(!open)}>
+            <Icon className="h-4 w-4 text-brand-accent flex-shrink-0" />
+            <span className="text-xs text-brand-pale/40 font-semibold uppercase tracking-wider whitespace-nowrap">{label}</span>
+            <div className="text-brand-pale text-sm flex items-center gap-1 font-medium">
+                {value}
+                <ChevronDown className={`w-3.5 h-3.5 text-brand-pale/50 transition-transform ${open ? 'rotate-180' : ''}`} />
+            </div>
+            {open && (
+                <div className="absolute top-full right-0 mt-2 min-w-[140px] bg-[#120D1A] border border-brand-pale/10 rounded-xl shadow-[0_8px_30px_rgb(0,0,0,0.5)] z-50 overflow-hidden py-1">
+                    {options.map(opt => (
+                        <div key={opt} className={`px-4 py-2.5 text-sm cursor-pointer hover:bg-brand-surface/40 transition-colors ${value === opt ? 'text-brand-accent font-bold bg-brand-surface/20' : 'text-brand-pale'}`} onClick={(e) => { e.stopPropagation(); onChange(opt); setOpen(false); }}>
+                            {opt}
+                        </div>
+                    ))}
+                </div>
+            )}
+        </div>
+    );
+}
+
+function CardMenu({ session, onTerminate, onDelete }) {
+    const [open, setOpen] = useState(false);
+    const ref = useRef(null);
+
+    useEffect(() => {
+        const handleClickOutside = (event) => {
+            if (ref.current && !ref.current.contains(event.target)) {
+                setOpen(false);
+            }
+        };
+        document.addEventListener('mousedown', handleClickOutside);
+        return () => document.removeEventListener('mousedown', handleClickOutside);
+    }, []);
+
+    const canTerminate = session.status !== 'Terminated';
+
+    return (
+        <div ref={ref} className="relative">
+            <button
+                onClick={(e) => { e.preventDefault(); e.stopPropagation(); setOpen(!open); }}
+                className="h-7 w-7 flex items-center justify-center rounded-lg text-brand-pale/30 hover:text-brand-pale/70 hover:bg-brand-surface/40 transition-all"
+            >
+                <MoreVertical className="h-4 w-4" />
+            </button>
+            {open && (
+                <div className="absolute top-full right-0 mt-1 w-52 bg-[#120D1A] border border-brand-pale/10 rounded-xl shadow-[0_8px_30px_rgb(0,0,0,0.5)] z-50 overflow-hidden py-1">
+                    {canTerminate && (
+                        <button
+                            className="w-full flex items-center gap-2.5 px-4 py-2.5 text-sm text-orange-400 hover:bg-orange-500/10 transition-colors cursor-pointer"
+                            onClick={(e) => { e.stopPropagation(); setOpen(false); onTerminate(session); }}
+                        >
+                            <Ban className="h-3.5 w-3.5" />
+                            Terminate Session
+                        </button>
+                    )}
+                    <button
+                        className="w-full flex items-center gap-2.5 px-4 py-2.5 text-sm text-red-400 hover:bg-red-500/10 transition-colors cursor-pointer"
+                        onClick={(e) => { e.stopPropagation(); setOpen(false); onDelete(session); }}
+                    >
+                        <Trash2 className="h-3.5 w-3.5" />
+                        Permanently Delete
+                    </button>
+                </div>
+            )}
+        </div>
+    );
+}
+
+function ProgressBar({ value, text }) {
     return (
         <div className="flex items-center gap-3 w-full">
             <span className="text-sm font-bold text-brand-pale min-w-[36px]">{value}%</span>
@@ -38,7 +123,7 @@ function ProgressBar({ value }) {
     );
 }
 
-function SessionCard({ session }) {
+function SessionCard({ session, onTerminate, onDelete }) {
     const styles = statusStyles[session.status] ?? statusStyles['In Progress'];
 
     return (
@@ -62,12 +147,15 @@ function SessionCard({ session }) {
                             </p>
                         </div>
 
-                        <div className="flex flex-col items-start sm:items-end gap-1.5 sm:min-w-[220px]">
-                            <span className="flex items-center gap-1.5 text-xs text-brand-pale/45 font-medium">
-                                <Clock className="h-3.5 w-3.5" />
-                                {session.duration}
-                            </span>
-                            <ProgressBar value={session.progress} />
+                        <div className="flex items-start gap-2">
+                            <div className="flex flex-col items-start sm:items-end gap-1.5 sm:min-w-[200px]">
+                                <span className="flex items-center gap-1.5 text-xs text-brand-pale/45 font-medium">
+                                    <Clock className="h-3.5 w-3.5" />
+                                    {session.duration}
+                                </span>
+                                <ProgressBar value={session.progress} text={session.progressText} />
+                            </div>
+                            <CardMenu session={session} onTerminate={onTerminate} onDelete={onDelete} />
                         </div>
                     </div>
 
@@ -76,7 +164,7 @@ function SessionCard({ session }) {
                             <span className={`w-2 h-2 rounded-full ring-4 ${styles.dotColor} ${styles.ring} ${styles.pulse}`} />
                             {session.status}
                         </span>
-                        <Link href={session.href} className="flex items-center gap-1 text-xs font-semibold text-brand-accent hover:text-brand-light transition-colors">
+                        <Link href={`${session.href}?from=library`} className="flex items-center gap-1 text-xs font-semibold text-brand-accent hover:text-brand-light transition-colors">
                             View Session <ChevronRight className="h-3.5 w-3.5" />
                         </Link>
                     </div>
@@ -88,20 +176,82 @@ function SessionCard({ session }) {
 
 export default function MyLibrary({ sessions = [], title = 'My Library', description = 'Browse and manage all your generated study sessions.' }) {
     const [activeTab, setActiveTab] = useState('all');
+    const [searchQuery, setSearchQuery] = useState('');
+    const [filterType, setFilterType] = useState('All Types');
+    const [sortBy, setSortBy] = useState('Date');
+    const [sessionToDelete, setSessionToDelete] = useState(null);
+    const [sessionToTerminate, setSessionToTerminate] = useState(null);
+    const [isActioning, setIsActioning] = useState(false);
 
     const filtered = sessions.filter((s) => {
-        if (activeTab === 'all') return true;
-        if (activeTab === 'completed') return s.status === 'Completed';
-        if (activeTab === 'in progress') return s.status === 'In Progress';
-        if (activeTab === 'terminated') return s.status === 'Terminated';
+        if (activeTab === 'completed' && s.status !== 'Completed') return false;
+        if (activeTab === 'terminated' && s.status !== 'Terminated') return false;
+        
+        if (filterType !== 'All Types') {
+            const tech = (s.technique || '').toLowerCase();
+            if (filterType === 'Pomodoro' && !tech.includes('pomodoro')) return false;
+            if (filterType === 'Leitner' && !tech.includes('leitner')) return false;
+        }
+
+        if (searchQuery) {
+            const q = searchQuery.toLowerCase();
+            const titleMatch = (s.title || '').toLowerCase().includes(q);
+            const techMatch = (s.technique || '').toLowerCase().includes(q);
+            if (!titleMatch && !techMatch) return false;
+        }
+        
         return true;
+    }).sort((a, b) => {
+        if (sortBy === 'Date') {
+            const dateA = new Date(a.created_at || a.date || 0).getTime();
+            const dateB = new Date(b.created_at || b.date || 0).getTime();
+            if (!isNaN(dateA) && !isNaN(dateB)) {
+                return dateB - dateA;
+            }
+            return (b.id || 0) - (a.id || 0);
+        }
+        if (sortBy === 'Name') {
+            return (a.title || '').localeCompare(b.title || '');
+        }
+        if (sortBy === 'Progress') {
+            return (b.progress || 0) - (a.progress || 0);
+        }
+        return 0;
     });
+
+    const handleTerminateConfirm = useCallback(async () => {
+        if (!sessionToTerminate) return;
+        setIsActioning(true);
+        try {
+            await axios.post(route('session.terminate', { session: sessionToTerminate.id }));
+            setSessionToTerminate(null);
+            router.reload({ only: ['sessions'] });
+        } catch (err) {
+            console.error('Failed to terminate session', err);
+        } finally {
+            setIsActioning(false);
+        }
+    }, [sessionToTerminate]);
+
+    const handleDeleteConfirm = useCallback(async () => {
+        if (!sessionToDelete) return;
+        setIsActioning(true);
+        try {
+            await axios.delete(route('session.destroy', { session: sessionToDelete.id }));
+            setSessionToDelete(null);
+            router.reload({ only: ['sessions'] });
+        } catch (err) {
+            console.error('Failed to delete session', err);
+        } finally {
+            setIsActioning(false);
+        }
+    }, [sessionToDelete]);
 
     return (
         <AuthenticatedLayout>
             <Head title="My Library" />
 
-            <div className="min-h-screen bg-brand-deep font-sans relative overflow-hidden">
+            <div className="min-h-screen bg-brand-deep font-sans relative">
                 <div className="hero-grid-bg absolute inset-0 opacity-70 pointer-events-none" />
 
                 {/* Sticky header */}
@@ -130,40 +280,38 @@ export default function MyLibrary({ sessions = [], title = 'My Library', descrip
                 <div className="max-w-screen-xl mx-auto px-6 md:px-8 py-8 space-y-6 relative z-10">
 
                     {/* Search + filter row */}
-                    <div className="flex flex-col sm:flex-row gap-3 fade-up delay-100">
+                    <div className="flex flex-col sm:flex-row gap-3 fade-up delay-100 relative z-30">
                         <div className="flex-1 relative">
                             <input
                                 type="text"
                                 placeholder="Quick search…"
+                                value={searchQuery}
+                                onChange={(e) => setSearchQuery(e.target.value)}
                                 className="w-full h-[42px] bg-brand-surface/20 border border-brand-pale/10 rounded-xl px-4 text-sm
                                     text-brand-pale placeholder:text-brand-pale/30 focus:outline-none focus:border-brand-accent/50 focus:ring-1 focus:ring-brand-accent/25 transition-all shadow-sm"
                             />
                         </div>
 
-                        <div className="flex items-center gap-2 bg-brand-surface/20 border border-brand-pale/10 rounded-xl px-4 shadow-sm h-[42px]">
-                            <Filter className="h-4 w-4 text-brand-accent flex-shrink-0" />
-                            <span className="text-xs text-brand-pale/40 font-semibold uppercase tracking-wider whitespace-nowrap">Filter by:</span>
-                            <select className="bg-transparent text-brand-pale text-sm focus:outline-none cursor-pointer appearance-none border-none h-full pr-4">
-                                <option className="bg-brand-deeper">Type</option>
-                                <option className="bg-brand-deeper">Subject</option>
-                                <option className="bg-brand-deeper">Status</option>
-                            </select>
-                        </div>
+                        <CustomSelect 
+                            icon={Filter} 
+                            label="Filter:" 
+                            options={['All Types', 'Pomodoro', 'Leitner']} 
+                            value={filterType} 
+                            onChange={setFilterType} 
+                        />
 
-                        <div className="flex items-center gap-2 bg-brand-surface/20 border border-brand-pale/10 rounded-xl px-4 shadow-sm h-[42px]">
-                            <ArrowUpDown className="h-4 w-4 text-brand-accent flex-shrink-0" />
-                            <span className="text-xs text-brand-pale/40 font-semibold uppercase tracking-wider whitespace-nowrap">Sort by:</span>
-                            <select className="bg-transparent text-brand-pale text-sm focus:outline-none cursor-pointer appearance-none border-none h-full pr-4">
-                                <option className="bg-brand-deeper">Date</option>
-                                <option className="bg-brand-deeper">Name</option>
-                                <option className="bg-brand-deeper">Progress</option>
-                            </select>
-                        </div>
+                        <CustomSelect 
+                            icon={ArrowUpDown} 
+                            label="Sort:" 
+                            options={['Date', 'Name', 'Progress']} 
+                            value={sortBy} 
+                            onChange={setSortBy} 
+                        />
                     </div>
 
                     {/* Tabs */}
-                    <div className="flex gap-1 border-b border-brand-pale/10 fade-up delay-100 overflow-x-auto">
-                        {['all', 'in progress', 'completed', 'terminated'].map((tab) => (
+                    <div className="flex gap-1 border-b border-brand-pale/10 fade-up delay-100 overflow-x-auto [&::-webkit-scrollbar]:hidden [-ms-overflow-style:none] [scrollbar-width:none] relative z-20">
+                        {['all', 'completed', 'terminated'].map((tab) => (
                             <button
                                 key={tab}
                                 onClick={() => setActiveTab(tab)}
@@ -182,7 +330,7 @@ export default function MyLibrary({ sessions = [], title = 'My Library', descrip
                     {filtered.length > 0 ? (
                         <div className="flex flex-col gap-4 fade-up delay-200">
                             {filtered.map((session) => (
-                                <SessionCard key={session.id} session={session} />
+                                <SessionCard key={session.id} session={session} onTerminate={setSessionToTerminate} onDelete={setSessionToDelete} />
                             ))}
                         </div>
                     ) : (
@@ -190,9 +338,11 @@ export default function MyLibrary({ sessions = [], title = 'My Library', descrip
                             <div className="w-20 h-20 rounded-2xl bg-brand-surface/30 border border-brand-pale/10 flex items-center justify-center mb-6 shadow-sm text-brand-accent animate-float">
                                 <span className="text-4xl">📚</span>
                             </div>
-                            <h3 className="font-display text-2xl font-bold text-brand-pale mb-2">No sessions here</h3>
+                            <h3 className="font-display text-2xl font-bold text-brand-pale mb-2">No completed sessions yet</h3>
                             <p className="text-sm text-brand-pale/50 max-w-sm mb-8 leading-relaxed">
-                                No sessions match this filter. Generate one or change your filter.
+                                {sessions.length === 0
+                                    ? 'Finish a session to see it here. Ongoing sessions appear under \'Your Sessions\'.'
+                                    : 'No sessions match this filter.'}
                             </p>
                             <Link
                                 href={route('sessions')}
@@ -213,6 +363,70 @@ export default function MyLibrary({ sessions = [], title = 'My Library', descrip
             >
                 <Plus className="h-5 w-5" />
             </Link>
+
+            {/* Terminate Confirmation Modal */}
+            <Modal show={!!sessionToTerminate} onClose={() => !isActioning && setSessionToTerminate(null)} maxWidth="sm">
+                <div className="p-6 sm:p-8 text-brand-pale">
+                    <div className="flex items-center justify-center w-14 h-14 rounded-2xl bg-orange-500/10 border border-orange-500/20 mx-auto mb-5">
+                        <Ban className="h-7 w-7 text-orange-400" />
+                    </div>
+                    <h3 className="font-display text-xl font-bold text-brand-pale text-center mb-2">Terminate Session?</h3>
+                    <p className="text-sm text-brand-pale/55 text-center leading-relaxed mb-1">
+                        <span className="font-semibold text-brand-pale">{sessionToTerminate?.title}</span>
+                    </p>
+                    <p className="text-xs text-brand-pale/40 text-center leading-relaxed mb-7">
+                        This will mark the session as terminated. The session data will still be kept.
+                    </p>
+                    <div className="flex gap-3">
+                        <button
+                            onClick={() => setSessionToTerminate(null)}
+                            disabled={isActioning}
+                            className="flex-1 px-4 py-2.5 text-sm font-semibold text-brand-pale/60 hover:text-brand-pale border border-brand-pale/10 hover:border-brand-pale/25 rounded-xl transition-all"
+                        >
+                            Cancel
+                        </button>
+                        <button
+                            onClick={handleTerminateConfirm}
+                            disabled={isActioning}
+                            className="flex-1 px-4 py-2.5 text-sm font-bold text-white bg-orange-500 hover:bg-orange-600 rounded-xl transition-all shadow-lg shadow-orange-500/20 disabled:opacity-60"
+                        >
+                            {isActioning ? 'Terminating…' : 'Terminate'}
+                        </button>
+                    </div>
+                </div>
+            </Modal>
+
+            {/* Delete Confirmation Modal */}
+            <Modal show={!!sessionToDelete} onClose={() => !isActioning && setSessionToDelete(null)} maxWidth="sm">
+                <div className="p-6 sm:p-8 text-brand-pale">
+                    <div className="flex items-center justify-center w-14 h-14 rounded-2xl bg-red-500/10 border border-red-500/20 mx-auto mb-5">
+                        <AlertTriangle className="h-7 w-7 text-red-400" />
+                    </div>
+                    <h3 className="font-display text-xl font-bold text-brand-pale text-center mb-2">Delete Session?</h3>
+                    <p className="text-sm text-brand-pale/55 text-center leading-relaxed mb-1">
+                        <span className="font-semibold text-brand-pale">{sessionToDelete?.title}</span>
+                    </p>
+                    <p className="text-xs text-brand-pale/40 text-center leading-relaxed mb-7">
+                        This will permanently remove this session and all its data. This action cannot be undone.
+                    </p>
+                    <div className="flex gap-3">
+                        <button
+                            onClick={() => setSessionToDelete(null)}
+                            disabled={isActioning}
+                            className="flex-1 px-4 py-2.5 text-sm font-semibold text-brand-pale/60 hover:text-brand-pale border border-brand-pale/10 hover:border-brand-pale/25 rounded-xl transition-all"
+                        >
+                            Cancel
+                        </button>
+                        <button
+                            onClick={handleDeleteConfirm}
+                            disabled={isActioning}
+                            className="flex-1 px-4 py-2.5 text-sm font-bold text-white bg-red-500 hover:bg-red-600 rounded-xl transition-all shadow-lg shadow-red-500/20 disabled:opacity-60"
+                        >
+                            {isActioning ? 'Deleting…' : 'Delete Permanently'}
+                        </button>
+                    </div>
+                </div>
+            </Modal>
         </AuthenticatedLayout>
     );
 }

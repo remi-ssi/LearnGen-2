@@ -1,8 +1,9 @@
 import AuthenticatedLayout from '@/Components/AuthenticatedLayout';
-import { Head, Link } from '@inertiajs/react';
-import { Plus, Filter, ArrowUpDown, Upload, X, BookOpen, Clock, ChevronRight } from 'lucide-react';
-import { useState, useCallback } from 'react';
+import { Head, Link, router } from '@inertiajs/react';
+import { Plus, Upload, X, BookOpen, Clock, ChevronRight, MoreVertical, Trash2, AlertTriangle } from 'lucide-react';
+import { useState, useCallback, useRef, useEffect } from 'react';
 import Modal from '@/Components/Modal';
+import axios from 'axios';
 
 const GENERATED_POMODORO_SESSION_KEY = 'learngen.generatedPomodoroSession';
 const GENERATED_LEITNER_SESSION_KEY = 'learngen.generatedLeitnerSession';
@@ -28,10 +29,47 @@ const statusStyles = {
     },
 };
 
-function ProgressBar({ value }) {
+function CardMenu({ onDelete }) {
+    const [open, setOpen] = useState(false);
+    const ref = useRef(null);
+
+    useEffect(() => {
+        const handleClickOutside = (event) => {
+            if (ref.current && !ref.current.contains(event.target)) {
+                setOpen(false);
+            }
+        };
+        document.addEventListener('mousedown', handleClickOutside);
+        return () => document.removeEventListener('mousedown', handleClickOutside);
+    }, []);
+
+    return (
+        <div ref={ref} className="relative">
+            <button
+                onClick={(e) => { e.preventDefault(); e.stopPropagation(); setOpen(!open); }}
+                className="h-7 w-7 flex items-center justify-center rounded-lg text-brand-pale/30 hover:text-brand-pale/70 hover:bg-brand-surface/40 transition-all"
+            >
+                <MoreVertical className="h-4 w-4" />
+            </button>
+            {open && (
+                <div className="absolute top-full right-0 mt-1 w-48 bg-[#120D1A] border border-brand-pale/10 rounded-xl shadow-[0_8px_30px_rgb(0,0,0,0.5)] z-50 overflow-hidden py-1">
+                    <button
+                        className="w-full flex items-center gap-2.5 px-4 py-2.5 text-sm text-red-400 hover:bg-red-500/10 transition-colors cursor-pointer"
+                        onClick={(e) => { e.stopPropagation(); setOpen(false); onDelete(); }}
+                    >
+                        <Trash2 className="h-3.5 w-3.5" />
+                        Permanently Delete
+                    </button>
+                </div>
+            )}
+        </div>
+    );
+}
+
+function ProgressBar({ value, text }) {
     return (
         <div className="flex items-center gap-3 w-full">
-            <span className="text-sm font-bold text-brand-pale min-w-[36px]">{value}%</span>
+            <span className="text-sm font-bold text-brand-pale min-w-[36px]">{text || `${value}%`}</span>
             <div className="flex-1 h-2 rounded-full bg-brand-surface/40 overflow-hidden border border-brand-pale/5">
                 <div
                     className="h-full rounded-full bg-gradient-to-r from-brand-mid to-brand-accent transition-all duration-700 shadow-[0_0_10px_rgba(155,111,212,0.3)]"
@@ -42,7 +80,7 @@ function ProgressBar({ value }) {
     );
 }
 
-function SessionCard({ session }) {
+function SessionCard({ session, onDelete }) {
     const styles = statusStyles[session.status] ?? statusStyles['In Progress'];
 
     return (
@@ -66,12 +104,15 @@ function SessionCard({ session }) {
                             </p>
                         </div>
 
-                        <div className="flex flex-col items-start sm:items-end gap-1.5 sm:min-w-[220px]">
-                            <span className="flex items-center gap-1.5 text-xs text-brand-pale/45 font-medium">
-                                <Clock className="h-3.5 w-3.5" />
-                                {session.duration}
-                            </span>
-                            <ProgressBar value={session.progress} />
+                        <div className="flex items-start gap-2">
+                            <div className="flex flex-col items-start sm:items-end gap-1.5 sm:min-w-[200px]">
+                                <span className="flex items-center gap-1.5 text-xs text-brand-pale/45 font-medium">
+                                    <Clock className="h-3.5 w-3.5" />
+                                    {session.duration}
+                                </span>
+                                <ProgressBar value={session.progress} text={session.progressText} />
+                            </div>
+                            <CardMenu onDelete={() => onDelete(session)} />
                         </div>
                     </div>
 
@@ -92,15 +133,33 @@ function SessionCard({ session }) {
 
 export default function Sessions({ sessions = [] }) {
     const [showModal, setShowModal] = useState(false);
-    const [activeTab, setActiveTab] = useState('all');
+    const [searchQuery, setSearchQuery] = useState('');
+    const [sessionToDelete, setSessionToDelete] = useState(null);
+    const [isDeleting, setIsDeleting] = useState(false);
 
     const filtered = sessions.filter((s) => {
-        if (activeTab === 'all') return true;
-        if (activeTab === 'completed') return s.status === 'Completed';
-        if (activeTab === 'in progress') return s.status === 'In Progress';
-        if (activeTab === 'terminated') return s.status === 'Terminated';
+        if (searchQuery) {
+            const q = searchQuery.toLowerCase();
+            const titleMatch = (s.title || '').toLowerCase().includes(q);
+            const techMatch = (s.technique || '').toLowerCase().includes(q);
+            if (!titleMatch && !techMatch) return false;
+        }
         return true;
     });
+
+    const handleDeleteConfirm = useCallback(async () => {
+        if (!sessionToDelete) return;
+        setIsDeleting(true);
+        try {
+            await axios.delete(route('session.destroy', { session: sessionToDelete.id }));
+            setSessionToDelete(null);
+            router.reload({ only: ['sessions'] });
+        } catch (err) {
+            console.error('Failed to delete session', err);
+        } finally {
+            setIsDeleting(false);
+        }
+    }, [sessionToDelete]);
 
     const [formData, setFormData] = useState({
         title: '',
@@ -268,11 +327,11 @@ export default function Sessions({ sessions = [] }) {
                 setGeneratedPrompt(responseData?.prompt ?? '');
 
                 if (formData.technique === 'pomodoro') {
-                    if (sessionData?.sessions?.length || sessionData?.phases?.length) {
+                    if (sessionData?.phases?.length > 0 && redirectUrl) {
                         window.sessionStorage.setItem(GENERATED_POMODORO_SESSION_KEY, JSON.stringify(sessionData));
-                        window.location.assign(redirectUrl ?? route('sessions.pomodoro'));
+                        window.location.assign(redirectUrl);
                     } else {
-                        setErrors({ general: 'Invalid Pomodoro session data. Please try again.' });
+                        setErrors({ general: 'The AI could not generate a valid session plan. Please try again.' });
                     }
                 } else if (formData.technique === 'leitner') {
                     if (sessionData?.cards && sessionData.cards.length > 0) {
@@ -284,11 +343,15 @@ export default function Sessions({ sessions = [] }) {
                 }
             })
             .catch((error) => {
+                console.error('Generate session error:', error?.response?.status, error?.response?.data);
                 const serverErrors = error?.response?.data?.errors;
+                const serverMessage = error?.response?.data?.message || error?.response?.data?.error;
                 if (serverErrors) {
                     setErrors(serverErrors);
+                } else if (serverMessage) {
+                    setErrors({ general: serverMessage });
                 } else {
-                    setErrors({ general: 'Failed to generate session.' });
+                    setErrors({ general: 'Failed to generate session. Please try again.' });
                 }
                 setProgressMessage('');
             })
@@ -304,7 +367,7 @@ export default function Sessions({ sessions = [] }) {
         <AuthenticatedLayout>
             <Head title="Sessions" />
 
-            <div className="min-h-screen bg-brand-deep font-sans relative overflow-hidden">
+            <div className="min-h-screen bg-brand-deep font-sans relative">
                 <div className="hero-grid-bg absolute inset-0 opacity-70 pointer-events-none" />
 
                 <div className="sticky top-0 z-10 bg-brand-deep/70 backdrop-blur-md border-b border-brand-pale/10 px-6 md:px-8 py-4">
@@ -320,19 +383,6 @@ export default function Sessions({ sessions = [] }) {
                         </div>
 
                         <div className="flex items-center gap-2.5 w-full sm:w-auto">
-                            <Link
-                                href={route('sessions.pomodoro')}
-                                className="rounded-xl border border-brand-pale/10 bg-brand-surface/30 px-4 py-2 text-sm font-medium text-brand-pale transition-all hover:border-brand-accent/30 hover:bg-brand-surface/50"
-                            >
-                                Pomodoro
-                            </Link>
-                            <Link
-                                href={route('sessions.leitner')}
-                                className="rounded-xl border border-brand-pale/10 bg-brand-surface/30 px-4 py-2 text-sm font-medium text-brand-pale transition-all hover:border-brand-accent/30 hover:bg-brand-surface/50"
-                            >
-                                Leitner
-                            </Link>
-
                             <button
                                 onClick={openModal}
                                 className="flex items-center gap-2 bg-brand-accent hover:bg-brand-light text-brand-deeper
@@ -345,60 +395,23 @@ export default function Sessions({ sessions = [] }) {
                 </div>
 
                 <div className="max-w-screen-xl mx-auto px-6 md:px-8 py-8 space-y-6 relative z-10">
-                    {/* search + filter row */}
-                    <div className="flex flex-col sm:flex-row gap-3 fade-up delay-100">
-                        <div className="flex-1 relative">
-                            <input
-                                type="text"
-                                placeholder="Quick search…"
-                                className="w-full h-[42px] bg-brand-surface/20 border border-brand-pale/10 rounded-xl px-4 text-sm
-                                    text-brand-pale placeholder:text-brand-pale/30 focus:outline-none focus:border-brand-accent/50 focus:ring-1 focus:ring-brand-accent/25 transition-all shadow-sm"
-                            />
-                        </div>
-
-                        <div className="flex items-center gap-2 bg-brand-surface/20 border border-brand-pale/10 rounded-xl px-4 shadow-sm h-[42px]">
-                            <Filter className="h-4 w-4 text-brand-accent flex-shrink-0" />
-                            <span className="text-xs text-brand-pale/40 font-semibold uppercase tracking-wider whitespace-nowrap">Filter:</span>
-                            <select className="bg-transparent text-brand-pale text-sm focus:outline-none cursor-pointer appearance-none border-none h-full pr-4">
-                                <option className="bg-brand-deeper">Type</option>
-                                <option className="bg-brand-deeper">Subject</option>
-                                <option className="bg-brand-deeper">Duration</option>
-                            </select>
-                        </div>
-
-                        <div className="flex items-center gap-2 bg-brand-surface/20 border border-brand-pale/10 rounded-xl px-4 shadow-sm h-[42px]">
-                            <ArrowUpDown className="h-4 w-4 text-brand-accent flex-shrink-0" />
-                            <span className="text-xs text-brand-pale/40 font-semibold uppercase tracking-wider whitespace-nowrap">Sort:</span>
-                            <select className="bg-transparent text-brand-pale text-sm focus:outline-none cursor-pointer appearance-none border-none h-full pr-4">
-                                <option className="bg-brand-deeper">Date</option>
-                                <option className="bg-brand-deeper">Status</option>
-                                <option className="bg-brand-deeper">Name</option>
-                            </select>
-                        </div>
-                    </div>
-
-                    {/* Tabs */}
-                    <div className="flex gap-1 border-b border-brand-pale/10 fade-up delay-100 overflow-x-auto">
-                        {['all', 'in progress', 'completed', 'terminated'].map((tab) => (
-                            <button
-                                key={tab}
-                                onClick={() => setActiveTab(tab)}
-                                className={`px-5 py-3 text-sm font-semibold capitalize transition-all duration-300 border-b-2 -mb-px whitespace-nowrap
-                                    ${activeTab === tab
-                                        ? 'border-brand-accent text-brand-pale'
-                                        : 'border-transparent text-brand-pale/40 hover:text-brand-pale/75'
-                                    }`}
-                            >
-                                {tab}
-                            </button>
-                        ))}
+                    {/* Search bar */}
+                    <div className="fade-up delay-100 relative z-30">
+                        <input
+                            type="text"
+                            placeholder="Quick search…"
+                            value={searchQuery}
+                            onChange={(e) => setSearchQuery(e.target.value)}
+                            className="w-full h-[42px] bg-brand-surface/20 border border-brand-pale/10 rounded-xl px-4 text-sm
+                                text-brand-pale placeholder:text-brand-pale/30 focus:outline-none focus:border-brand-accent/50 focus:ring-1 focus:ring-brand-accent/25 transition-all shadow-sm"
+                        />
                     </div>
 
                     {/* Session cards or empty state */}
                     {filtered.length > 0 ? (
                         <div className="flex flex-col gap-4 fade-up delay-200">
                             {filtered.map((session) => (
-                                <SessionCard key={session.id} session={session} />
+                                <SessionCard key={session.id} session={session} onDelete={setSessionToDelete} />
                             ))}
                         </div>
                     ) : (
@@ -559,7 +572,7 @@ export default function Sessions({ sessions = [] }) {
                                             onChange={(e) => handleCardCountChange(e.target.value)}
                                             className="w-full h-2 rounded-full appearance-none cursor-pointer bg-brand-surface/40"
                                             style={{
-                                                background: `linear-gradient(to right, #9B6FD4 0%, #9B6FD4 ${(formData.cardCount / 70) * 100}%, rgba(224,200,255,0.12) ${(formData.cardCount / 70) * 100}%, rgba(224,200,255,0.12) 100%)`,
+                                                background: `linear-gradient(to right, var(--color-accent) 0%, var(--color-accent) ${(formData.cardCount / 70) * 100}%, var(--border-default) ${(formData.cardCount / 70) * 100}%, var(--border-default) 100%)`,
                                             }}
                                         />
                                     </div>
@@ -676,6 +689,38 @@ export default function Sessions({ sessions = [] }) {
                                 </div>
                             )}
                         </form>
+                    </div>
+                </div>
+            </Modal>
+
+            {/* Delete Confirmation Modal */}
+            <Modal show={!!sessionToDelete} onClose={() => !isDeleting && setSessionToDelete(null)} maxWidth="sm">
+                <div className="p-6 sm:p-8 text-brand-pale">
+                    <div className="flex items-center justify-center w-14 h-14 rounded-2xl bg-red-500/10 border border-red-500/20 mx-auto mb-5">
+                        <AlertTriangle className="h-7 w-7 text-red-400" />
+                    </div>
+                    <h3 className="font-display text-xl font-bold text-brand-pale text-center mb-2">Delete Session?</h3>
+                    <p className="text-sm text-brand-pale/55 text-center leading-relaxed mb-1">
+                        <span className="font-semibold text-brand-pale">{sessionToDelete?.title}</span>
+                    </p>
+                    <p className="text-xs text-brand-pale/40 text-center leading-relaxed mb-7">
+                        This will permanently remove this session and all its data. This action cannot be undone.
+                    </p>
+                    <div className="flex gap-3">
+                        <button
+                            onClick={() => setSessionToDelete(null)}
+                            disabled={isDeleting}
+                            className="flex-1 px-4 py-2.5 text-sm font-semibold text-brand-pale/60 hover:text-brand-pale border border-brand-pale/10 hover:border-brand-pale/25 rounded-xl transition-all"
+                        >
+                            Cancel
+                        </button>
+                        <button
+                            onClick={handleDeleteConfirm}
+                            disabled={isDeleting}
+                            className="flex-1 px-4 py-2.5 text-sm font-bold text-white bg-red-500 hover:bg-red-600 rounded-xl transition-all shadow-lg shadow-red-500/20 disabled:opacity-60"
+                        >
+                            {isDeleting ? 'Deleting…' : 'Delete Permanently'}
+                        </button>
                     </div>
                 </div>
             </Modal>
