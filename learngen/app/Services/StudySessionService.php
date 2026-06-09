@@ -133,7 +133,7 @@ class StudySessionService
 
     \Log::info('createLeitnerTasks - Cards found', [
         'count' => count($flashcards),
-        'sample_keys' => $flashcards[0] ? array_keys($flashcards[0]) : null
+        'sample_keys' => isset($flashcards[0]) ? array_keys($flashcards[0]) : null
     ]);
 
     if (empty($flashcards)) {

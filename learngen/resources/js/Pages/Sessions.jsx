@@ -1,14 +1,106 @@
 import AuthenticatedLayout from '@/Components/AuthenticatedLayout';
 import { Head, Link } from '@inertiajs/react';
-import { Plus, Filter, ArrowUpDown, Upload, X } from 'lucide-react';
+import { Plus, Filter, ArrowUpDown, Upload, X, BookOpen, Clock, ChevronRight } from 'lucide-react';
 import { useState, useCallback } from 'react';
 import Modal from '@/Components/Modal';
 
 const GENERATED_POMODORO_SESSION_KEY = 'learngen.generatedPomodoroSession';
 const GENERATED_LEITNER_SESSION_KEY = 'learngen.generatedLeitnerSession';
 
-export default function Sessions() {
+const statusStyles = {
+    'In Progress': {
+        statusColor: 'text-yellow-400',
+        dotColor: 'bg-yellow-400',
+        ring: 'ring-yellow-400/25',
+        pulse: 'animate-pulse-glow',
+    },
+    Completed: {
+        statusColor: 'text-green-400',
+        dotColor: 'bg-green-400',
+        ring: 'ring-green-400/25',
+        pulse: '',
+    },
+    Terminated: {
+        statusColor: 'text-red-400',
+        dotColor: 'bg-red-400',
+        ring: 'ring-red-400/25',
+        pulse: '',
+    },
+};
+
+function ProgressBar({ value }) {
+    return (
+        <div className="flex items-center gap-3 w-full">
+            <span className="text-sm font-bold text-brand-pale min-w-[36px]">{value}%</span>
+            <div className="flex-1 h-2 rounded-full bg-brand-surface/40 overflow-hidden border border-brand-pale/5">
+                <div
+                    className="h-full rounded-full bg-gradient-to-r from-brand-mid to-brand-accent transition-all duration-700 shadow-[0_0_10px_rgba(155,111,212,0.3)]"
+                    style={{ width: `${value}%` }}
+                />
+            </div>
+        </div>
+    );
+}
+
+function SessionCard({ session }) {
+    const styles = statusStyles[session.status] ?? statusStyles['In Progress'];
+
+    return (
+        <div className="glass-card px-6 py-5 shadow-md hover:border-brand-accent/35 hover:bg-brand-surface/25 transition-all duration-300 group">
+            <div className="flex items-start gap-4">
+                <div className="w-11 h-12 rounded-xl bg-brand-surface/30 border border-brand-pale/10 flex items-center justify-center flex-shrink-0 transition-colors duration-255 group-hover:border-brand-accent/30 text-brand-accent">
+                    <BookOpen className="h-5 w-5" />
+                </div>
+
+                <div className="flex-1 min-w-0">
+                    <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3">
+                        <div>
+                            <h3 className="font-display font-semibold text-brand-pale text-base leading-tight">
+                                {session.title}
+                            </h3>
+                            <p className="text-xs text-brand-light mt-0.5 font-medium">
+                                {session.technique}
+                            </p>
+                            <p className="text-xs text-brand-pale/35 mt-1 font-medium">
+                                {session.date}
+                            </p>
+                        </div>
+
+                        <div className="flex flex-col items-start sm:items-end gap-1.5 sm:min-w-[220px]">
+                            <span className="flex items-center gap-1.5 text-xs text-brand-pale/45 font-medium">
+                                <Clock className="h-3.5 w-3.5" />
+                                {session.duration}
+                            </span>
+                            <ProgressBar value={session.progress} />
+                        </div>
+                    </div>
+
+                    <div className="flex items-center justify-between mt-4">
+                        <span className={`flex items-center gap-1.5 text-xs font-semibold ${styles.statusColor}`}>
+                            <span className={`w-2 h-2 rounded-full ring-4 ${styles.dotColor} ${styles.ring} ${styles.pulse}`} />
+                            {session.status}
+                        </span>
+                        <Link href={session.href} className="flex items-center gap-1 text-xs font-semibold text-brand-accent hover:text-brand-light transition-colors">
+                            View Session <ChevronRight className="h-3.5 w-3.5" />
+                        </Link>
+                    </div>
+                </div>
+            </div>
+        </div>
+    );
+}
+
+export default function Sessions({ sessions = [] }) {
     const [showModal, setShowModal] = useState(false);
+    const [activeTab, setActiveTab] = useState('all');
+
+    const filtered = sessions.filter((s) => {
+        if (activeTab === 'all') return true;
+        if (activeTab === 'completed') return s.status === 'Completed';
+        if (activeTab === 'in progress') return s.status === 'In Progress';
+        if (activeTab === 'terminated') return s.status === 'Terminated';
+        return true;
+    });
 
     const [formData, setFormData] = useState({
         title: '',
@@ -212,106 +304,122 @@ export default function Sessions() {
         <AuthenticatedLayout>
             <Head title="Sessions" />
 
-            <div className="min-h-screen bg-[#f8f4ff] font-sans">
+            <div className="min-h-screen bg-brand-deep font-sans relative overflow-hidden">
+                <div className="hero-grid-bg absolute inset-0 opacity-70 pointer-events-none" />
 
-                <div className="sticky top-0 z-10 bg-[#f8f4ff]/80 backdrop-blur-md border-b border-brand-pale/40 px-6 md:px-8 py-4">
+                <div className="sticky top-0 z-10 bg-brand-deep/70 backdrop-blur-md border-b border-brand-pale/10 px-6 md:px-8 py-4">
                     <div className="max-w-screen-xl mx-auto flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
                         <div className="fade-up">
-                            <p className="section-label">Sessions</p>
-                            <h1 className="font-sans text-3xl font-semibold text-brand-mid mt-0.5">
+                            <p className="text-[10px] uppercase tracking-[3px] font-bold text-brand-accent">Sessions</p>
+                            <h1 className="font-display text-3xl font-bold text-brand-pale mt-0.5">
                                 Your Sessions
                             </h1>
-                            <p className="mt-1 text-sm text-brand-accent/60">
+                            <p className="mt-1 text-xs sm:text-sm text-brand-pale/60">
                                 Manage your learning sessions and view reports.
                             </p>
                         </div>
 
-                        <div className="flex items-center gap-2 w-full sm:w-auto">
+                        <div className="flex items-center gap-2.5 w-full sm:w-auto">
                             <Link
                                 href={route('sessions.pomodoro')}
-                                className="rounded-xl border border-brand-pale/60 bg-white px-4 py-2 text-sm font-medium text-brand-mid transition-all hover:border-brand-accent/40 hover:text-brand-accent"
+                                className="rounded-xl border border-brand-pale/10 bg-brand-surface/30 px-4 py-2 text-sm font-medium text-brand-pale transition-all hover:border-brand-accent/30 hover:bg-brand-surface/50"
                             >
                                 Pomodoro
                             </Link>
                             <Link
                                 href={route('sessions.leitner')}
-                                className="rounded-xl border border-brand-pale/60 bg-white px-4 py-2 text-sm font-medium text-brand-mid transition-all hover:border-brand-accent/40 hover:text-brand-accent"
+                                className="rounded-xl border border-brand-pale/10 bg-brand-surface/30 px-4 py-2 text-sm font-medium text-brand-pale transition-all hover:border-brand-accent/30 hover:bg-brand-surface/50"
                             >
                                 Leitner
                             </Link>
-                        </div>
 
-                        <button
-                            onClick={openModal}
-                            className="flex items-center gap-2 bg-overlay hover:bg-brand-overlay text-white
-                                px-5 py-2.5 rounded-xl font-medium text-sm transition-all active:scale-95 shadow-sm
-                                shadow-brand-mid/20 hover:shadow-brand-overlay/30"
-                        >
-                            <Plus className="h-4 w-4" /> Generate Session
-                        </button>
+                            <button
+                                onClick={openModal}
+                                className="flex items-center gap-2 bg-brand-accent hover:bg-brand-light text-brand-deeper
+                                    px-5 py-2.5 rounded-xl font-bold text-sm transition-all shadow-[0_0_15px_rgba(155,111,212,0.3)] duration-300 hover:-translate-y-0.5"
+                            >
+                                <Plus className="h-4 w-4 stroke-[3px]" /> Generate Session
+                            </button>
+                        </div>
                     </div>
                 </div>
 
-                <div className="max-w-screen-xl mx-auto px-6 md:px-8 py-8 space-y-6">
+                <div className="max-w-screen-xl mx-auto px-6 md:px-8 py-8 space-y-6 relative z-10">
                     {/* search + filter row */}
                     <div className="flex flex-col sm:flex-row gap-3 fade-up delay-100">
                         <div className="flex-1 relative">
                             <input
                                 type="text"
                                 placeholder="Quick search…"
-                                className="w-full h-[42px] bg-white border border-brand-pale/50 rounded-xl px-4 text-sm
-                                    text-brand-mid placeholder:text-brand-accent/30 focus:outline-none focus:border-brand-accent/50 focus:ring-2 focus:ring-brand-pale/40 transition-all shadow-sm"
+                                className="w-full h-[42px] bg-brand-surface/20 border border-brand-pale/10 rounded-xl px-4 text-sm
+                                    text-brand-pale placeholder:text-brand-pale/30 focus:outline-none focus:border-brand-accent/50 focus:ring-1 focus:ring-brand-accent/25 transition-all shadow-sm"
                             />
                         </div>
 
-                        <div className="flex items-center gap-2 bg-white border border-brand-pale/50 rounded-xl px-4 shadow-sm h-[42px]">
+                        <div className="flex items-center gap-2 bg-brand-surface/20 border border-brand-pale/10 rounded-xl px-4 shadow-sm h-[42px]">
                             <Filter className="h-4 w-4 text-brand-accent flex-shrink-0" />
-                            <span className="text-xs text-brand-accent/60 whitespace-nowrap">Filter:</span>
-                            <select className="bg-transparent text-brand-mid text-sm focus:outline-none cursor-pointer appearance-none border-none h-full">
-                                <option>Type</option>
-                                <option>Subject</option>
-                                <option>Duration</option>
+                            <span className="text-xs text-brand-pale/40 font-semibold uppercase tracking-wider whitespace-nowrap">Filter:</span>
+                            <select className="bg-transparent text-brand-pale text-sm focus:outline-none cursor-pointer appearance-none border-none h-full pr-4">
+                                <option className="bg-brand-deeper">Type</option>
+                                <option className="bg-brand-deeper">Subject</option>
+                                <option className="bg-brand-deeper">Duration</option>
                             </select>
                         </div>
 
-                        <div className="flex items-center gap-2 bg-white border border-brand-pale/50 rounded-xl px-4 shadow-sm h-[42px]">
+                        <div className="flex items-center gap-2 bg-brand-surface/20 border border-brand-pale/10 rounded-xl px-4 shadow-sm h-[42px]">
                             <ArrowUpDown className="h-4 w-4 text-brand-accent flex-shrink-0" />
-                            <span className="text-xs text-brand-accent/60 whitespace-nowrap">Sort:</span>
-                            <select className="bg-transparent text-brand-mid text-sm focus:outline-none cursor-pointer appearance-none border-none h-full">
-                                <option>Date</option>
-                                <option>Status</option>
-                                <option>Name</option>
+                            <span className="text-xs text-brand-pale/40 font-semibold uppercase tracking-wider whitespace-nowrap">Sort:</span>
+                            <select className="bg-transparent text-brand-pale text-sm focus:outline-none cursor-pointer appearance-none border-none h-full pr-4">
+                                <option className="bg-brand-deeper">Date</option>
+                                <option className="bg-brand-deeper">Status</option>
+                                <option className="bg-brand-deeper">Name</option>
                             </select>
                         </div>
                     </div>
 
                     {/* Tabs */}
-                    <div className="flex gap-1 border-b border-brand-pale/40 fade-up delay-100">
-                        {['all', 'completed', 'paused'].map((tab) => (
+                    <div className="flex gap-1 border-b border-brand-pale/10 fade-up delay-100 overflow-x-auto">
+                        {['all', 'in progress', 'completed', 'terminated'].map((tab) => (
                             <button
                                 key={tab}
-                                className={`px-5 py-3 text-sm font-medium capitalize transition-all border-b-2 -mb-px
-                                    ${'border-transparent text-brand-accent/40 hover:text-brand-accent/70'}`}
+                                onClick={() => setActiveTab(tab)}
+                                className={`px-5 py-3 text-sm font-semibold capitalize transition-all duration-300 border-b-2 -mb-px whitespace-nowrap
+                                    ${activeTab === tab
+                                        ? 'border-brand-accent text-brand-pale'
+                                        : 'border-transparent text-brand-pale/40 hover:text-brand-pale/75'
+                                    }`}
                             >
                                 {tab}
                             </button>
                         ))}
                     </div>
 
-                    {/* Empty State */}
-                    <div className="flex flex-col items-center justify-center py-24 text-center fade-up delay-200">
-                        <div className="w-20 h-20 rounded-2xl bg-brand-pale/30 border border-brand-pale/50 flex items-center justify-center mb-6 shadow-sm">
-                            <span className="text-4xl">📚</span>
+                    {/* Session cards or empty state */}
+                    {filtered.length > 0 ? (
+                        <div className="flex flex-col gap-4 fade-up delay-200">
+                            {filtered.map((session) => (
+                                <SessionCard key={session.id} session={session} />
+                            ))}
                         </div>
-                        <h3 className="font-sans text-2xl font-semibold text-brand-mid mb-2">No sessions yet</h3>
-                        <p className="text-sm text-brand-accent/50 max-w-sm mb-8">Start a session to view its report. Your learning history will appear here.</p>
-                        <button
-                            onClick={openModal}
-                            className="flex items-center gap-2 bg-overlay hover:bg-brand-overlay text-white px-6 py-3 rounded-xl font-medium text-sm transition-all active:scale-95 shadow-sm shadow-brand-mid/20"
-                        >
-                            <Plus className="h-4 w-4" />Generate Your First Session
-                        </button>
-                    </div>
+                    ) : (
+                        <div className="flex flex-col items-center justify-center py-24 text-center fade-up delay-200">
+                            <div className="w-20 h-20 rounded-2xl bg-brand-surface/30 border border-brand-pale/10 flex items-center justify-center mb-6 shadow-sm text-brand-accent animate-float">
+                                <span className="text-4xl">📚</span>
+                            </div>
+                            <h3 className="font-display text-2xl font-bold text-brand-pale mb-2">No sessions yet</h3>
+                            <p className="text-sm text-brand-pale/50 max-w-sm mb-8 leading-relaxed">
+                                {sessions.length === 0 
+                                    ? "Start a session to view its report. Your learning history will appear here."
+                                    : "No sessions match this filter. Generate one or change your filter."}
+                            </p>
+                            <button
+                                onClick={openModal}
+                                className="flex items-center gap-2 bg-brand-accent hover:bg-brand-light text-brand-deeper px-6 py-3 rounded-xl font-bold text-sm transition-all shadow-md shadow-brand-accent/20 hover:-translate-y-0.5 duration-350"
+                            >
+                                <Plus className="h-4 w-4 stroke-[3px]" />Generate Session
+                            </button>
+                        </div>
+                    )}
                 </div>
             </div>
 
@@ -319,39 +427,39 @@ export default function Sessions() {
             <button
                 onClick={openModal}
                 disabled={isLoading}
-                className={`fixed bottom-6 right-6 flex h-12 w-12 items-center justify-center rounded-full bg-brand-accent text-white shadow-lg shadow-brand-accent/30
-                    hover:-translate-y-1 hover:shadow-brand-accent/40 hover:shadow-xl transition-all duration-200 ${isLoading ? 'cursor-not-allowed opacity-70 hover:translate-y-0' : ''}`}
+                className={`fixed bottom-6 right-6 flex h-12 w-12 items-center justify-center rounded-full bg-brand-accent hover:bg-brand-light text-brand-deeper shadow-lg shadow-brand-accent/25
+                    hover:-translate-y-1 hover:shadow-brand-accent/45 hover:shadow-xl transition-all duration-300 z-20 ${isLoading ? 'cursor-not-allowed opacity-70 hover:translate-y-0' : ''}`}
             >
                 <Plus className="h-5 w-5" />
             </button>
 
             {/* Modal */}
             <Modal show={showModal} onClose={closeModal} maxWidth="md">
-                <div className="p-6 sm:p-8 max-h-[85vh] overflow-y-auto rounded-3xl bg-white">
+                <div className="p-6 sm:p-8 max-h-[85vh] overflow-y-auto text-brand-pale">
                     <div className="max-w-lg mx-auto">
 
                         {/* Header */}
                         <div className="flex items-center justify-between mb-8">
                             <div>
-                                <h2 className="font-sans text-2xl font-semibold text-secondary">
+                                <h2 className="font-display text-2xl font-bold text-brand-pale">
                                     Generate New Session
                                 </h2>
-                                <p className="text-sm text-brand-accent/60 mt-1">Fill in the details below to create your session.</p>
+                                <p className="text-xs sm:text-sm text-brand-pale/50 mt-1 leading-relaxed">Fill in the details below to create your session.</p>
                             </div>
                             <button
                                 onClick={closeModal}
-                                className="h-8 w-8 flex items-center justify-center rounded-lg text-[#9B6FD4]
-                                    hover:bg-brand-pale/100 hover:text-brand-accent transition-all"
+                                className="h-8 w-8 flex items-center justify-center rounded-lg text-brand-pale/50
+                                    hover:bg-brand-surface/30 hover:text-brand-pale transition-all"
                             >
                                 <X className="h-5 w-5" />
                             </button>
                         </div>
 
-                        <form onSubmit={handleSubmit} className="space-y-5">
+                        <form onSubmit={handleSubmit} className="space-y-6">
 
                             {/* Session Title */}
                             <div>
-                                <label className="block text-xs font-normal uppercase tracking-widest text-[#5a3585] mb-2 mt-10">
+                                <label className="block text-[10px] font-bold uppercase tracking-[2px] text-brand-accent mb-2">
                                     Session Title
                                 </label>
                                 <input
@@ -360,32 +468,32 @@ export default function Sessions() {
                                     value={formData.title}
                                     onChange={handleInputChange}
                                     placeholder="e.g. Data Analytics Chapter 3"
-                                    className="w-full px-5 py-3 bg-white border border-brand-pale/60 text-[#5a3585] rounded-2xl placeholder:text-brand-accent/30 text-sm
-                                        focus:outline-none focus:border-[#432866] focus:ring-1 focus:ring-brand-pale/20 transition-all" required
+                                    className="w-full px-5 py-3 bg-brand-surface/20 border border-brand-pale/10 text-brand-pale rounded-2xl placeholder:text-brand-pale/30 text-sm
+                                        focus:outline-none focus:border-brand-accent/60 focus:ring-1 focus:ring-brand-accent/25 transition-all" required
                                 />
-                                {errors.title && <p className="mt-2 text-xs text-red-500">{errors.title}</p>}
+                                {errors.title && <p className="mt-2 text-xs text-red-400 font-semibold">{errors.title}</p>}
                             </div>
 
                             {/* Study Technique */}
                             <div>
-                                <label className="block text-xs font-normal uppercase tracking-widest text-[#5a3585] mb-2">
+                                <label className="block text-[10px] font-bold uppercase tracking-[2px] text-brand-accent mb-2">
                                     Study Technique
                                 </label>
                                 <select
                                     name="technique"
                                     value={formData.technique}
                                     onChange={handleInputChange}
-                                    className="w-full px-5 py-3 bg-white border border-brand-pale/60 text-[#9B6FD4] rounded-2xl
-                                        text-sm focus:outline-none focus:border-[#432866] focus:ring-1 focus:ring-brand-pale/20 transition-all"
+                                    className="w-full px-5 py-3 bg-brand-surface/20 border border-brand-pale/10 text-brand-pale rounded-2xl
+                                        text-sm focus:outline-none focus:border-brand-accent/60 focus:ring-1 focus:ring-brand-accent/25 transition-all"
                                 >
-                                    <option value="pomodoro">Pomodoro Technique</option>
-                                    <option value="leitner">Leitner System</option>
+                                    <option value="pomodoro" className="bg-brand-deeper text-brand-pale">Pomodoro Technique</option>
+                                    <option value="leitner" className="bg-brand-deeper text-brand-pale">Leitner System</option>
                                 </select>
                             </div>
 
                             {/* Available Time */}
                             <div>
-                                <label className="block text-xs font-normal uppercase tracking-widest text-[#5a3585] mb-2 mt-5">
+                                <label className="block text-[10px] font-bold uppercase tracking-[2px] text-brand-accent mb-2">
                                     Available Time (minutes)
                                 </label>
                                 <input
@@ -395,26 +503,26 @@ export default function Sessions() {
                                     onChange={handleInputChange}
                                     placeholder="60"
                                     min="10"
-                                    className="w-full px-5 py-3 bg-white border border-brand-pale/60 text-[#5a3585] rounded-2xl
-                                        placeholder:text-brand-accent/30 text-sm focus:outline-none focus:border-[#432866] focus:ring-1 focus:ring-brand-pale/20 transition-all"
+                                    className="w-full px-5 py-3 bg-brand-surface/20 border border-brand-pale/10 text-brand-pale rounded-2xl
+                                        placeholder:text-brand-pale/30 text-sm focus:outline-none focus:border-brand-accent/60 focus:ring-1 focus:ring-brand-accent/25 transition-all"
                                     required
                                 />
-                                {errors.availabletime && <p className="mt-2 text-xs text-red-500">{errors.availabletime}</p>}
+                                {errors.availabletime && <p className="mt-2 text-xs text-red-400 font-semibold">{errors.availabletime}</p>}
                             </div>
 
                             {/* Difficulty */}
                             <div>
-                                <label className="block text-xs font-normal uppercase tracking-widest text-[#5a3585] mb-2 mt-5">
+                                <label className="block text-[10px] font-bold uppercase tracking-[2px] text-brand-accent mb-2">
                                     Difficulty Level
                                 </label>
                                 <div className="grid grid-cols-3 gap-2">
                                     {['easy', 'medium', 'hard'].map((level) => (
                                         <label
                                             key={level}
-                                            className={`flex items-center justify-center py-3 rounded-2xl border cursor-pointer text-sm font-medium transition-all capitalize
+                                            className={`flex items-center justify-center py-3 rounded-2xl border cursor-pointer text-sm font-semibold transition-all capitalize
                                                 ${formData.difficulty === level
-                                                    ? 'border-[#9B6FD4] bg-[#E0C8FF]/60 text-[#5a3585]'
-                                                    : 'border-brand-pale/50 text-[#9B6FD4] hover:border-brand-accent/40 hover:text-brand-accent/70'
+                                                    ? 'border-brand-accent bg-brand-mid/50 text-brand-pale shadow-[0_0_12px_rgba(155,111,212,0.25)]'
+                                                    : 'border-brand-pale/10 text-brand-pale/50 hover:border-brand-accent/40 hover:text-brand-pale'
                                                 }`}
                                         >
                                             <input
@@ -431,13 +539,12 @@ export default function Sessions() {
                                 </div>
                             </div>
 
-                            
                             {/* Leitner Card Count — only shown when technique is leitner */}
                             {formData.technique === 'leitner' && (
-                                <div className="rounded-xl border border-[#E0C8FF] bg-[#faf7ff] p-5 space-y-3">
+                                <div className="rounded-2xl border border-brand-pale/10 bg-brand-surface/10 p-5 space-y-4">
                                     <div className="flex items-center justify-between">
-                                        <label className="block text-xs font-normal uppercase tracking-widest text-[#5a3585]">Number of Cards</label>
-                                        <span className="text-sm font-semibold text-[#432866] bg-[#E0C8FF]/70 px-4 py-2 rounded-lg">
+                                        <label className="block text-[10px] font-bold uppercase tracking-[2px] text-brand-accent">Number of Cards</label>
+                                        <span className="text-xs font-bold text-brand-pale bg-brand-mid/50 border border-brand-pale/10 px-4 py-2 rounded-lg">
                                             {formData.cardCount} / 70
                                         </span>
                                     </div>
@@ -450,9 +557,9 @@ export default function Sessions() {
                                             max="70"
                                             value={formData.cardCount}
                                             onChange={(e) => handleCardCountChange(e.target.value)}
-                                            className="w-full h-2 rounded-full appearance-none cursor-pointer"
+                                            className="w-full h-2 rounded-full appearance-none cursor-pointer bg-brand-surface/40"
                                             style={{
-                                                background: `linear-gradient(to right, #9B6FD4 0%, #9B6FD4 ${(formData.cardCount / 70) * 100}%, #E0C8FF ${(formData.cardCount / 70) * 100}%, #E0C8FF 100%)`,
+                                                background: `linear-gradient(to right, #9B6FD4 0%, #9B6FD4 ${(formData.cardCount / 70) * 100}%, rgba(224,200,255,0.12) ${(formData.cardCount / 70) * 100}%, rgba(224,200,255,0.12) 100%)`,
                                             }}
                                         />
                                     </div>
@@ -466,8 +573,8 @@ export default function Sessions() {
                                                 onClick={() => handleCardCountChange(preset)}
                                                 className={`px-3 py-1 rounded-lg text-xs font-medium transition-all
                                                     ${formData.cardCount === preset
-                                                        ? 'bg-[#9B6FD4] text-white shadow-sm'
-                                                        : 'bg-[#E0C8FF]/50 text-[#5a3585] hover:bg-[#E0C8FF]'
+                                                        ? 'bg-brand-accent text-brand-deeper font-bold shadow-sm shadow-brand-accent/20'
+                                                        : 'bg-brand-surface/30 text-brand-pale/60 hover:bg-brand-surface/50 hover:text-brand-pale'
                                                     }`}
                                             >
                                                 {preset}
@@ -475,22 +582,22 @@ export default function Sessions() {
                                         ))}
                                     </div>
 
-                                    <p className="text-[11px] text-[#9B6FD4]/70">
+                                    <p className="text-[11px] text-brand-pale/45 leading-relaxed">
                                         Cards will be distributed across 3 Leitner boxes. Maximum is 70 cards.
                                     </p>
 
-                                    {errors.cardCount && <p className="text-xs text-red-500">{errors.cardCount}</p>}
+                                    {errors.cardCount && <p className="text-xs text-red-400 font-semibold">{errors.cardCount}</p>}
                                 </div>
                             )}
 
                             {/* File Upload */}
                             <div>
-                                <label className="block text-xs font-normal uppercase tracking-widest text-[#5a3585] mb-2">
+                                <label className="block text-[10px] font-bold uppercase tracking-[2px] text-brand-accent mb-2">
                                     Upload Material
                                 </label>
-                                <div className="border-2 border-dashed border-brand-pale/60 rounded-xl p-6 text-center hover:border-brand-accent/50 hover:bg-brand-pale/10 transition-all group">
-                                    <Upload className="h-7 w-7 text-brand-accent/40 mx-auto mb-2" />
-                                    <p className="text-sm text-[#9B6FD4] mb-4">PDF, DOCX, or TXT — max 10MB</p>
+                                <div className="border-2 border-dashed border-brand-pale/15 rounded-2xl p-6 text-center hover:border-brand-accent/40 hover:bg-brand-surface/10 transition-all group">
+                                    <Upload className="h-7 w-7 text-brand-accent/40 mx-auto mb-2 group-hover:text-brand-accent transition-colors" />
+                                    <p className="text-xs text-brand-pale/60 mb-4 font-semibold">PDF, DOCX, or TXT — max 10MB</p>
 
                                     <input
                                         type="file"
@@ -504,54 +611,52 @@ export default function Sessions() {
                                     {!formData.file && (
                                         <label
                                             htmlFor="file-upload"
-                                            className="inline-block px-5 py-2.5 bg-violet-100 hover:bg-violet-200 text-[#432866] 
-                                                text-sm font-medium rounded-xl cursor-pointer transition-all"
+                                            className="inline-block px-5 py-2.5 bg-brand-mid/50 border border-brand-pale/10 hover:border-brand-accent/30 text-brand-pale hover:bg-brand-surface/40 
+                                                text-xs font-bold rounded-xl cursor-pointer transition-all duration-300"
                                         >Choose File</label>
                                     )}
 
                                     {fileName && (
-                                        <div className="mt-4 flex items-center justify-between bg-white border border-brand-pale/60 rounded-xl px-5 py-4">
-                                            <p className="text-sm font-medium text-[#5a3585] truncate pr-4">
+                                        <div className="mt-4 flex items-center justify-between bg-brand-surface/20 border border-brand-pale/10 rounded-xl px-5 py-3.5">
+                                            <p className="text-sm font-semibold text-brand-light truncate pr-4">
                                                 ✓ {fileName}
                                             </p>
                                             <button
                                                 type="button"
                                                 onClick={removeFile}
-                                                className="text-red-500 hover:bg-red-50 p-1 rounded-lg transition-colors"
+                                                className="text-red-400 hover:bg-red-500/10 p-1.5 rounded-lg transition-colors"
                                             >
-                                                <X className="h-5 w-5" />
+                                                <X className="h-4 w-4" />
                                             </button>
                                         </div>
                                     )}
 
-                                    {fileError && <p className="mt-3 text-xs text-red-500">{fileError}</p>}
-                                    {errors.file && <p className="mt-3 text-xs text-red-500">{errors.file}</p>}
+                                    {fileError && <p className="mt-3 text-xs text-red-400 font-semibold">{fileError}</p>}
+                                    {errors.file && <p className="mt-3 text-xs text-red-400 font-semibold">{errors.file}</p>}
                                 </div>
                             </div>
 
-                            {/* Errors & Extracted Text Preview */}
+                            {/* Errors */}
                             {errors.general && (
-                                <p className="text-sm text-red-500">{errors.general}</p>
+                                <p className="text-sm text-red-400 font-semibold">{errors.general}</p>
                             )}
 
-                            
                             {/* Submit Buttons */}
                             <div className="flex justify-end gap-3 pt-4">
                                 <button
                                     type="button"
                                     onClick={closeModal}
-                                    className="px-5 py-3 text-sm text-gray-500 hover:bg-red-100 hover:text-red-500 rounded-2xl transition-all"
+                                    className="px-5 py-2.5 text-xs text-brand-pale/50 hover:bg-red-500/10 hover:text-red-400 rounded-xl transition-all font-bold"
                                 >
                                     Cancel
                                 </button>
 
-                                
                                 <button
                                     type="submit"
                                     disabled={isLoading}
                                     aria-busy={isLoading}
-                                    className={`px-6 py-3 text-white text-sm font-medium rounded-2xl transition-all shadow-sm 
-                                        ${isLoading ? 'bg-gray-400 cursor-not-allowed' : 'bg-overlay hover:bg-brand-overlay'}`}
+                                    className={`px-6 py-2.5 text-brand-deeper text-xs font-bold rounded-xl transition-all shadow-[0_0_15px_rgba(155,111,212,0.35)]
+                                        ${isLoading ? 'bg-brand-surface/40 text-brand-pale/40 cursor-not-allowed' : 'bg-brand-accent hover:bg-brand-light'}`}
                                 >
                                     {isLoading ? (
                                         <span className="flex items-center gap-2">
@@ -559,14 +664,14 @@ export default function Sessions() {
                                                 <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" fill="none" />
                                                 <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v4a4 4 0 00-4 4H4z" />
                                             </svg>
-                                            Generating session...
+                                            Generating...
                                         </span>
                                     ) : 'Generate Session'}
                                 </button>
                             </div>
 
                             {isLoading && (
-                                <div className="rounded-2xl border border-brand-pale/50 bg-brand-pale/10 px-4 py-3 text-center text-sm text-brand-accent/80 mt-2">
+                                <div className="rounded-2xl border border-brand-pale/10 bg-brand-surface/10 px-4 py-3.5 text-center text-xs text-brand-accent font-semibold mt-2">
                                     {progressMessage}
                                 </div>
                             )}

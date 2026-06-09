@@ -1,22 +1,32 @@
 import { Head, useForm } from '@inertiajs/react';
 import AuthLayout from '@/Layouts/AuthLayout';
-import { useState } from 'react';
+
+const normalizeOtp = (value) => value.replace(/\D/g, '').slice(0, 6);
 
 export default function VerifyEmailOtp({ status }) {
-	const { post, processing, setData, data } = useForm({
+	const { data, setData, post, processing, errors, transform } = useForm({
 		otp: '',
 	});
 
 	const submit = (e) => {
 		e.preventDefault();
-		post(route('verification.verify-otp'));
+
+		transform((formData) => ({
+			otp: normalizeOtp(formData.otp),
+		}));
+
+		post(route('verification.verify-otp'), {
+			preserveScroll: true,
+		});
 	};
 
-	const [localOtp, setLocalOtp] = useState('');
+	const handleOtpChange = (value) => {
+		setData('otp', normalizeOtp(value));
+	};
 
-	const syncOtp = (value) => {
-		setLocalOtp(value);
-		setData('otp', value);
+	const handleOtpPaste = (e) => {
+		e.preventDefault();
+		handleOtpChange(e.clipboardData.getData('text'));
 	};
 
 	return (
@@ -39,19 +49,25 @@ export default function VerifyEmailOtp({ status }) {
 					<form onSubmit={submit} className="flex flex-col gap-4">
 						<input
 							inputMode="numeric"
-							pattern="[0-9]*"
-							maxLength={6}
+							autoComplete="one-time-code"
 							type="text"
 							name="otp"
-							value={localOtp}
-							onChange={(e) => syncOtp(e.target.value.replace(/\D/g, '').slice(0, 6))}
+							value={data.otp}
+							onChange={(e) => handleOtpChange(e.target.value)}
+							onPaste={handleOtpPaste}
 							placeholder="000000"
-							className="w-full rounded-xl border border-border-default bg-white/5 px-4 py-[14px] text-center text-sm text-text-primary outline-none focus:border-accent"
+							className="w-full rounded-xl border border-border-default bg-white/5 px-4 py-[14px] text-center text-sm tracking-[0.35em] text-text-primary outline-none focus:border-accent"
 						/>
+
+						{errors.otp && (
+							<p className="rounded-lg border border-red-400/30 bg-red-400/10 px-3 py-2 text-sm text-red-300">
+								{errors.otp}
+							</p>
+						)}
 
 						<button
 							type="submit"
-							disabled={processing}
+							disabled={processing || data.otp.length !== 6}
 							className="w-full rounded-xl bg-accent py-[14px] text-sm font-medium text-white transition-colors hover:bg-purple-500 disabled:cursor-not-allowed disabled:opacity-60"
 						>
 							{processing ? 'Verifying...' : 'Verify code'}
@@ -71,4 +87,3 @@ export default function VerifyEmailOtp({ status }) {
 		</AuthLayout>
 	);
 }
-

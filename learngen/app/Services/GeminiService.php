@@ -242,6 +242,7 @@ PROMPT;
                     'question' => (string) ($card['question'] ?? 'Card ' . ($index + 1)),
                     'answer' => (string) ($card['answer'] ?? ''),
                     'box' => (int) ($card['box'] ?? 1),
+                    'nextReviewTurn' => 0,
                 ];
             }
 

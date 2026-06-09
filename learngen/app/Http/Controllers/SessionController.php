@@ -68,6 +68,13 @@ class SessionController extends Controller
         }
     }
 
+    public function index(Request $request)
+    {
+        return Inertia::render('Sessions', [
+            'sessions' => $this->sessionsForUser((int) $request->user()->getAuthIdentifier()),
+        ]);
+    }
+
     public function library(Request $request)
     {
         return Inertia::render('Library', [

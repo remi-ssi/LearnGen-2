@@ -13,9 +13,7 @@ Route::middleware(['auth', 'verified', 'check.session.expiry'])->group(function 
     Route::get('/library', [SessionController::class, 'library'])->name('library');
     Route::get('/history', [SessionController::class, 'history'])->name('history');
 
-    Route::get('/sessions', function () {
-        return Inertia::render('Sessions');
-    })->name('sessions');
+    Route::get('/sessions', [SessionController::class, 'index'])->name('sessions');
 
     Route::get('/sessions/pomodoro', function () {
         return Inertia::render('PomodoroSession');
@@ -44,7 +42,42 @@ Route::middleware(['auth', 'verified', 'check.session.expiry'])->group(function 
         return Inertia::render('Dashboard');
     })->name('settings');
 
-    Route::get('/profile', function () {
-        return Inertia::render('Dashboard');
+    Route::get('/profile', function (Illuminate\Http\Request $request) {
+        return Inertia::render('Profile/Edit', [
+            'mustVerifyEmail' => false,
+            'status' => session('status'),
+            'user' => $request->user(),
+        ]);
     })->name('profile');
+
+    Route::patch('/profile', function (Illuminate\Http\Request $request) {
+        $request->validate([
+            'name' => ['required', 'string', 'max:255'],
+            'email' => ['required', 'string', 'email', 'max:255', 'unique:users,email,' . $request->user()->id],
+        ]);
+
+        $request->user()->update([
+            'name' => $request->name,
+            'email' => $request->email,
+        ]);
+
+        return back()->with('status', 'profile-updated');
+    })->name('profile.update');
+
+    Route::delete('/profile', function (Illuminate\Http\Request $request) {
+        $request->validate([
+            'password' => ['required', 'current_password'],
+        ]);
+
+        $user = $request->user();
+
+        auth()->logout();
+
+        $user->delete();
+
+        $request->session()->invalidate();
+        $request->session()->regenerateToken();
+
+        return redirect('/');
+    })->name('profile.destroy');
 });

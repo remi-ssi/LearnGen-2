@@ -71,7 +71,9 @@ class OtpService
 
     public function verify(object $userOrEmail, string $purpose, string $otp, int $otpLength = 6): bool
     {
-        if (!preg_match('/^\d{' . $otpLength . '}$/', $otp)) {
+        $otp = preg_replace('/\D/', '', $otp) ?? '';
+
+        if (! preg_match('/^\d{'.$otpLength.'}$/', $otp)) {
             return false;
         }
 
