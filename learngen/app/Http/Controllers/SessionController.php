@@ -102,6 +102,15 @@ class SessionController extends Controller
             ->leftJoin('leitner', 'leitner.session_id', '=', 'study_sessions.session_id')
             ->where('study_sessions.user_id', $userId)
             ->whereBetween('study_sessions.created_at', [$startOfWeek, $endOfWeek])
+            ->select([
+                'study_sessions.session_id',
+                'study_sessions.session_type',
+                'study_sessions.status',
+                'study_sessions.created_at',
+                'pomodoro.duration as pomodoro_duration',
+                'pomodoro.session_data as pomodoro_session_data',
+                'leitner.session_data as leitner_session_data',
+            ])
             ->get();
 
         $days = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
@@ -117,7 +126,7 @@ class SessionController extends Controller
         foreach ($weekSessions as $session) {
             $day = Carbon::parse($session->created_at)->format('D');
             
-            $data = $this->decodeSessionData($session->pomodoro_session_data ?? $session->leitner_session_data ?? $session->session_data ?? null);
+            $data = $this->decodeSessionData($session->pomodoro_session_data ?? $session->leitner_session_data ?? null);
             
             $plannedDuration = (int) ($session->pomodoro_duration ?? $data['totalDuration'] ?? 0);
             
@@ -196,6 +205,13 @@ class SessionController extends Controller
     {
         $record = $this->sessionRecord($request, $session, 'pomodoro');
         abort_if(!$record, 404);
+
+        if ($record->status === 'pending') {
+            DB::table('study_sessions')
+                ->where('session_id', $session)
+                ->update(['status' => 'in_progress']);
+            $record->status = 'in_progress';
+        }
 
         return Inertia::render('PomodoroSession', [
             'sessionPlan' => $this->decodeSessionData($record->session_data),

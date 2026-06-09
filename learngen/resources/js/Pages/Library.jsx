@@ -336,7 +336,7 @@ export default function MyLibrary({ sessions = [], title = 'My Library', descrip
                     ) : (
                         <div className="flex flex-col items-center justify-center py-24 text-center fade-up delay-200">
                             <div className="w-20 h-20 rounded-2xl bg-brand-surface/30 border border-brand-pale/10 flex items-center justify-center mb-6 shadow-sm text-brand-accent animate-float">
-                                <span className="text-4xl">📚</span>
+                                <BookOpen className="h-9 w-9" />
                             </div>
                             <h3 className="font-display text-2xl font-bold text-brand-pale mb-2">No completed sessions yet</h3>
                             <p className="text-sm text-brand-pale/50 max-w-sm mb-8 leading-relaxed">
