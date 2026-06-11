@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\PromptController;
 use App\Http\Controllers\SessionController;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Route;
 use Inertia\Inertia;
 
@@ -29,6 +30,9 @@ Route::middleware(['auth', 'verified', 'check.session.expiry'])->group(function 
 
     Route::post('/session/generate', [SessionController::class, 'generate'])
         ->name('session.generate');
+
+    Route::get('/session/generation/{jobId}/status', [SessionController::class, 'generationStatus'])
+        ->name('session.generation.status');
 
     Route::post('/session/{session}/complete', [SessionController::class, 'complete'])
         ->name('session.complete');
@@ -83,7 +87,7 @@ Route::middleware(['auth', 'verified', 'check.session.expiry'])->group(function 
 
         $user = $request->user();
 
-        auth()->logout();
+        Auth::logout();
 
         $user->delete();
 

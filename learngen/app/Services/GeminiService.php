@@ -10,7 +10,6 @@ class GeminiService
     protected array $fallbackModels = [
         'gemini-2.5-flash',
         'gemini-2.0-flash',
-        'gemini-2.0-flash-lite',
     ];
 
     public function generateStudySession(array $input): array
@@ -116,8 +115,16 @@ class GeminiService
         $difficulty = $input['difficulty'] ?? 'medium';
         $technique = $input['technique'] ?? 'pomodoro';
         $cardCount = max(1, (int) ($input['cardCount'] ?? 10));
+        
+        $hasTopic = !empty($input['topic']) && !empty($input['topic_description']);
         $extractedText = trim((string) ($input['extractedText'] ?? ''));
         $extractedText = mb_substr($extractedText, 0, 80000);
+
+        if ($hasTopic) {
+            $sourceSection = "Topic: " . $input['topic'] . "\nDescription:\n" . $input['topic_description'];
+        } else {
+            $sourceSection = "Source material:\n" . $extractedText;
+        }
 
         if ($technique === 'leitner') {
             return <<<PROMPT
@@ -130,8 +137,7 @@ Available time: {$availableTime} minutes
 Difficulty: {$difficulty}
 Number of cards: {$cardCount}
 
-Source material:
-{$extractedText}
+{$sourceSection}
 
 Return JSON in this shape:
 {
@@ -159,8 +165,7 @@ Available time: {$availableTime} minutes
 Difficulty: {$difficulty}
 Study technique: {$technique}
 
-Source material:
-{$extractedText}
+{$sourceSection}
 
 Return JSON in this shape:
 {

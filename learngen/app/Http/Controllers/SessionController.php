@@ -2,29 +2,32 @@
 
 namespace App\Http\Controllers;
 
-use App\Services\StudySessionService;
+use App\Jobs\GenerateStudySession;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
-use Inertia\Inertia;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
+use Inertia\Inertia;
 
 class SessionController extends Controller
 {
-    public function __construct(
-        protected StudySessionService $studySessionService   // Constructor Property Promotion
-    ) {}
-
     public function generate(Request $request)
     {
+        $filePath = null;
+
         try {
             $validated = $request->validate([
-                'title'         => 'required|string|max:255',
-                'availableTime' => 'required|integer|min:10',
-                'difficulty'    => 'required|in:easy,medium,hard',
-                'technique'     => 'required|in:pomodoro,leitner',
-                'cardCount'     => 'required_if:technique,leitner|integer|min:1|max:70',
-                'file'          => 'required|file|max:10240|mimes:pdf,docx,txt',
+                'title'             => 'required|string|max:255',
+                'availableTime'     => 'required|integer|min:10',
+                'difficulty'        => 'required|in:easy,medium,hard',
+                'technique'         => 'required|in:pomodoro,leitner',
+                'cardCount'         => 'required_if:technique,leitner|integer|min:1|max:70',
+                'input_mode'        => 'required|in:file,topic',
+                'file'              => 'required_if:input_mode,file|nullable|file|max:10240|mimes:pdf,docx,txt',
+                'topic'             => 'required_if:input_mode,topic|nullable|string|max:255',
+                'topic_description' => 'required_if:input_mode,topic|nullable|string|max:3000',
             ]);
 
             $user = $request->user();
@@ -33,27 +36,59 @@ class SessionController extends Controller
                 return response()->json(['message' => 'Unauthenticated.'], 401);
             }
 
-            $result = $this->studySessionService->generate(
-                $validated,
-                $request->file('file'),
-                (int) $user->getAuthIdentifier()
-            );
+            // Daily limit check
+            $today = now()->startOfDay();
+            $count = DB::table('session_generation_jobs')
+                ->where('user_id', $user->getAuthIdentifier())
+                ->where('status', '!=', 'failed')
+                ->whereDate('created_at', today())
+                ->count();
+
+            if ($count >= 10) {
+                return response()->json([
+                    'message' => 'Daily limit reached. You can generate up to 10 sessions per day.',
+                    'limit_reached' => true,
+                ], 429);
+            }
+
+            $inputMode = $validated['input_mode'];
+            
+            // Keep the uploaded file outside of the job payload, because UploadedFile is not serializable.
+            $file = $request->file('file');
+            unset($validated['file']);
+            
+            if ($inputMode === 'file' && $file) {
+                // Store the uploaded file in a temp location for the queue worker
+                $extension = strtolower($file->getClientOriginalExtension());
+                $tempFileName = 'temp_generations/' . Str::uuid() . '.' . $extension;
+                $filePath = $file->storeAs('temp', $tempFileName, 'local');
+            }
+
+            // Create a generation job record
+            $jobId = (string) Str::uuid();
+            $userId = (int) $user->getAuthIdentifier();
+
+            DB::transaction(function () use ($jobId, $userId, $validated, $filePath, $inputMode): void {
+                DB::table('session_generation_jobs')->insert([
+                    'id'                => $jobId,
+                    'user_id'           => $userId,
+                    'status'            => 'pending',
+                    'validated_data'    => json_encode($validated),
+                    'topic'             => $validated['topic'] ?? null,
+                    'topic_description' => $validated['topic_description'] ?? null,
+                    'file_path'         => $filePath,
+                    'created_at'        => now(),
+                ]);
+
+                GenerateStudySession::dispatch($jobId, $validated, $filePath, $userId, $inputMode);
+            });
 
             return response()->json([
-                'message' => 'Study session generated successfully.',
+                'message' => 'Study session generation has been queued.',
                 'data'    => [
-                    'materialId' => $result['material_id'],
-                    'sessionId' => $result['session_id'],
-                    'technique' => $validated['technique'],
-                    'session' => $result['session'],
-                    'extractedText' => $result['extractedText'],
-                    'prompt' => $result['prompt'] ?? null,
-                    'redirectUrl' => route(
-                        $validated['technique'] === 'pomodoro' ? 'sessions.pomodoro.show' : 'sessions.leitner.show',
-                        ['session' => $result['session_id']]
-                    ),
+                    'job_id' => $jobId,
                 ],
-            ]);
+            ], 202);
 
         } catch (ValidationException $e) {
             return response()->json([
@@ -61,8 +96,66 @@ class SessionController extends Controller
                 'errors'  => $e->errors(),
             ], 422);
         } catch (\Throwable $e) {
+            if ($filePath) {
+                Storage::disk('local')->delete($filePath);
+            }
+
             return response()->json([
-                'message' => 'Failed to generate study session.',
+                'message' => 'Failed to queue study session generation.',
+                'error'   => $e->getMessage(),
+            ], 500);
+        }
+    }
+
+    public function generationStatus(Request $request, string $jobId)
+    {
+        try {
+            $userId = (int) $request->user()->getAuthIdentifier();
+
+            $job = DB::table('session_generation_jobs')
+                ->where('id', $jobId)
+                ->where('user_id', $userId)
+                ->select(['id', 'status', 'result_data', 'error_message', 'created_at', 'updated_at'])
+                ->first();
+
+            if (!$job) {
+                return response()->json(['message' => 'Generation job not found.'], 404);
+            }
+
+            if (in_array($job->status, ['pending', 'processing'], true)
+                && Carbon::parse($job->created_at)->lt(now()->subMinutes(10))
+                && ! DB::table('jobs')->where('payload', 'like', "%{$jobId}%")->exists()
+            ) {
+                $job->status = 'failed';
+                $job->error_message = 'Generation job expired before it could be processed. Please try again.';
+
+                DB::table('session_generation_jobs')
+                    ->where('id', $jobId)
+                    ->update([
+                        'status' => $job->status,
+                        'error_message' => $job->error_message,
+                        'updated_at' => now(),
+                    ]);
+            }
+
+            $response = [
+                'job_id' => $job->id,
+                'status' => $job->status,
+            ];
+
+            if ($job->status === 'completed' && $job->result_data) {
+                $resultData = json_decode($job->result_data, true);
+                $response['result'] = $resultData;
+            }
+
+            if ($job->status === 'failed') {
+                $response['error'] = $job->error_message;
+            }
+
+            return response()->json($response);
+        } catch (\Throwable $e) {
+            return response()->json([
+                'message' => 'Failed to check generation status.',
                 'error'   => $e->getMessage(),
             ], 500);
         }

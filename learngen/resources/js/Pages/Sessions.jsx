@@ -1,12 +1,10 @@
 import AuthenticatedLayout from '@/Components/AuthenticatedLayout';
 import { Head, Link, router } from '@inertiajs/react';
-import { Plus, Upload, X, BookOpen, Clock, ChevronRight, MoreVertical, Trash2, AlertTriangle } from 'lucide-react';
+import { Plus, Upload, X, BookOpen, Clock, ChevronRight, MoreVertical, Trash2, AlertTriangle, FileText, PenLine } from 'lucide-react';
 import { useState, useCallback, useRef, useEffect } from 'react';
 import Modal from '@/Components/Modal';
 import axios from 'axios';
-
-const GENERATED_POMODORO_SESSION_KEY = 'learngen.generatedPomodoroSession';
-const GENERATED_LEITNER_SESSION_KEY = 'learngen.generatedLeitnerSession';
+import { useSessionGeneration } from '@/Components/SessionGenerationToast';
 
 const statusStyles = {
     'In Progress': {
@@ -132,6 +130,7 @@ function SessionCard({ session, onDelete }) {
 }
 
 export default function Sessions({ sessions = [] }) {
+    const { startGeneration, failGeneration } = useSessionGeneration();
     const [showModal, setShowModal] = useState(false);
     const [searchQuery, setSearchQuery] = useState('');
     const [sessionToDelete, setSessionToDelete] = useState(null);
@@ -167,16 +166,15 @@ export default function Sessions({ sessions = [] }) {
         difficulty: 'medium',
         technique: 'pomodoro',
         cardCount: 20,
+        input_mode: 'file',
+        topic: '',
+        topic_description: '',
         file: null,
     });
 
     const [fileName, setFileName] = useState('');
     const [fileError, setFileError] = useState('');
     const [errors, setErrors] = useState({});
-    const [isLoading, setIsLoading] = useState(false);
-    const [progressMessage, setProgressMessage] = useState('');
-    const [extractedText, setExtractedText] = useState('');
-    const [generatedPrompt, setGeneratedPrompt] = useState('');
 
     // Reset entire form
     const resetForm = useCallback(() => {
@@ -186,14 +184,14 @@ export default function Sessions({ sessions = [] }) {
             difficulty: 'medium',
             technique: 'pomodoro',
             cardCount: 20,
+            input_mode: 'file',
+            topic: '',
+            topic_description: '',
             file: null,
         });
         setFileName('');
         setFileError('');
         setErrors({});
-        setProgressMessage('');
-        setExtractedText('');
-        setGeneratedPrompt('');
     }, []);
 
     const openModal = () => setShowModal(true);
@@ -251,10 +249,6 @@ export default function Sessions({ sessions = [] }) {
     const handleSubmit = (e) => {
         e.preventDefault();
 
-        if (isLoading) {
-            return;
-        }
-
         // Client-side validation
         const nextErrors = {};
         if (!formData.title || formData.title.trim() === '') {
@@ -273,8 +267,21 @@ export default function Sessions({ sessions = [] }) {
             }
         }
 
-        if (fileError) {
-            nextErrors.file = fileError;
+        if (formData.input_mode === 'file') {
+            if (fileError) {
+                nextErrors.file = fileError;
+            } else if (!formData.file) {
+                nextErrors.file = 'Please upload a material file.';
+            }
+        } else {
+            if (!formData.topic || formData.topic.trim() === '') {
+                nextErrors.topic = 'Please enter a topic.';
+            }
+            if (!formData.topic_description || formData.topic_description.trim() === '') {
+                nextErrors.topic_description = 'Please enter a description for the topic.';
+            } else if (formData.topic_description.length > 3000) {
+                nextErrors.topic_description = 'Description must not exceed 3000 characters.';
+            }
         }
 
         if (Object.keys(nextErrors).length > 0) {
@@ -283,10 +290,6 @@ export default function Sessions({ sessions = [] }) {
         }
 
         setErrors({});
-        setIsLoading(true);
-        setProgressMessage('Uploading file, extracting text, and generating your session. Please wait...');
-        setExtractedText('');
-        setGeneratedPrompt('');
 
         const form = new FormData();
         form.append('title', formData.title);
@@ -296,67 +299,40 @@ export default function Sessions({ sessions = [] }) {
         if (formData.technique === 'leitner') {
             form.append('cardCount', formData.cardCount);
         }
-        if (formData.file) form.append('file', formData.file);
+        form.append('input_mode', formData.input_mode);
+        if (formData.input_mode === 'file') {
+            if (formData.file) form.append('file', formData.file);
+        } else {
+            form.append('topic', formData.topic);
+            form.append('topic_description', formData.topic_description);
+        }
+
+        const generationTitle = formData.title;
+        const generationTechnique = formData.technique;
+
+        closeModal();
 
         window.axios.post('/session/generate', form, {
             headers: {
                 'Content-Type': 'multipart/form-data',
                 'Accept': 'application/json',
             },
-            onUploadProgress: (progressEvent) => {
-                if (progressEvent.total) {
-                    const percentage = Math.round((progressEvent.loaded * 100) / progressEvent.total);
-                    setProgressMessage(`Uploading file: ${percentage}%`);
-                }
-            },
         })
             .then((response) => {
-                const responseData = response?.data?.data ?? {};
-                const returnedText = responseData?.extractedText ?? '';
-                const sessionData = responseData?.session ?? null;
-                const redirectUrl = responseData?.redirectUrl;
-
-                if (!sessionData) {
-                    setErrors({ general: 'Session data not received from server. Please try again.' });
-                    setProgressMessage('');
-                    return;
-                }
-
-                setProgressMessage(sessionData ? 'Study session generated successfully.' : 'Text extracted successfully.');
-                setExtractedText(returnedText);
-                setGeneratedPrompt(responseData?.prompt ?? '');
-
-                if (formData.technique === 'pomodoro') {
-                    if (sessionData?.phases?.length > 0 && redirectUrl) {
-                        window.sessionStorage.setItem(GENERATED_POMODORO_SESSION_KEY, JSON.stringify(sessionData));
-                        window.location.assign(redirectUrl);
-                    } else {
-                        setErrors({ general: 'The AI could not generate a valid session plan. Please try again.' });
-                    }
-                } else if (formData.technique === 'leitner') {
-                    if (sessionData?.cards && sessionData.cards.length > 0) {
-                        window.sessionStorage.setItem(GENERATED_LEITNER_SESSION_KEY, JSON.stringify(sessionData));
-                        window.location.assign(redirectUrl ?? route('sessions.leitner'));
-                    } else {
-                        setErrors({ general: 'No flashcards generated. Please try again with different settings.' });
-                    }
+                const jobId = response?.data?.data?.job_id;
+                if (jobId) {
+                    startGeneration(jobId, {
+                        title: generationTitle,
+                        technique: generationTechnique,
+                    });
+                } else {
+                    failGeneration('No job ID received from server.');
                 }
             })
             .catch((error) => {
-                console.error('Generate session error:', error?.response?.status, error?.response?.data);
-                const serverErrors = error?.response?.data?.errors;
+                console.error('Queue session error:', error?.response?.status, error?.response?.data);
                 const serverMessage = error?.response?.data?.message || error?.response?.data?.error;
-                if (serverErrors) {
-                    setErrors(serverErrors);
-                } else if (serverMessage) {
-                    setErrors({ general: serverMessage });
-                } else {
-                    setErrors({ general: 'Failed to generate session. Please try again.' });
-                }
-                setProgressMessage('');
-            })
-            .finally(() => {
-                setIsLoading(false);
+                failGeneration(serverMessage || 'Failed to queue generation. Please try again.');
             });
     };
 
@@ -439,19 +415,17 @@ export default function Sessions({ sessions = [] }) {
             {/* FAB */}
             <button
                 onClick={openModal}
-                disabled={isLoading}
                 className={`fixed bottom-6 right-6 flex h-12 w-12 items-center justify-center rounded-full bg-brand-accent hover:bg-brand-light text-brand-deeper shadow-lg shadow-brand-accent/25
-                    hover:-translate-y-1 hover:shadow-brand-accent/45 hover:shadow-xl transition-all duration-300 z-20 ${isLoading ? 'cursor-not-allowed opacity-70 hover:translate-y-0' : ''}`}
+                    hover:-translate-y-1 hover:shadow-brand-accent/45 hover:shadow-xl transition-all duration-300 z-20`}
             >
                 <Plus className="h-5 w-5" />
             </button>
 
-            {/* Modal */}
+            {/* ─── GENERATE FORM MODAL ──────────────────────────────────────── */}
             <Modal show={showModal} onClose={closeModal} maxWidth="md">
                 <div className="p-6 sm:p-8 max-h-[85vh] overflow-y-auto text-brand-pale">
                     <div className="max-w-lg mx-auto">
 
-                        {/* Header */}
                         <div className="flex items-center justify-between mb-8">
                             <div>
                                 <h2 className="font-display text-2xl font-bold text-brand-pale">
@@ -465,6 +439,33 @@ export default function Sessions({ sessions = [] }) {
                                     hover:bg-brand-surface/30 hover:text-brand-pale transition-all"
                             >
                                 <X className="h-5 w-5" />
+                            </button>
+                        </div>
+
+                        <div className="flex items-center gap-2 mb-6 bg-brand-surface/20 p-1.5 rounded-xl">
+                            <button
+                                type="button"
+                                onClick={() => setFormData(prev => ({ ...prev, input_mode: 'file' }))}
+                                className={`flex-1 py-2 text-xs font-bold rounded-lg transition-all flex items-center justify-center ${
+                                    formData.input_mode === 'file'
+                                        ? 'bg-brand-accent text-brand-deeper shadow-sm'
+                                        : 'text-brand-pale/60 hover:text-brand-pale hover:bg-brand-surface/30'
+                                }`}
+                            >
+                                <FileText className="h-4 w-4 mr-1.5" />
+                                Upload File
+                            </button>
+                            <button
+                                type="button"
+                                onClick={() => setFormData(prev => ({ ...prev, input_mode: 'topic' }))}
+                                className={`flex-1 py-2 text-xs font-bold rounded-lg transition-all flex items-center justify-center ${
+                                    formData.input_mode === 'topic'
+                                        ? 'bg-brand-accent text-brand-deeper shadow-sm'
+                                        : 'text-brand-pale/60 hover:text-brand-pale hover:bg-brand-surface/30'
+                                }`}
+                            >
+                                <PenLine className="h-4 w-4 mr-1.5" />
+                                Enter Topic
                             </button>
                         </div>
 
@@ -603,51 +604,91 @@ export default function Sessions({ sessions = [] }) {
                                 </div>
                             )}
 
-                            {/* File Upload */}
-                            <div>
-                                <label className="block text-[10px] font-bold uppercase tracking-[2px] text-brand-accent mb-2">
-                                    Upload Material
-                                </label>
-                                <div className="border-2 border-dashed border-brand-pale/15 rounded-2xl p-6 text-center hover:border-brand-accent/40 hover:bg-brand-surface/10 transition-all group">
-                                    <Upload className="h-7 w-7 text-brand-accent/40 mx-auto mb-2 group-hover:text-brand-accent transition-colors" />
-                                    <p className="text-xs text-brand-pale/60 mb-4 font-semibold">PDF, DOCX, or TXT — max 10MB</p>
+                            {/* Input Mode Dynamic Fields */}
+                            {formData.input_mode === 'file' ? (
+                                <div>
+                                    <label className="block text-[10px] font-bold uppercase tracking-[2px] text-brand-accent mb-2">
+                                        Upload Material
+                                    </label>
+                                    <div className="border-2 border-dashed border-brand-pale/15 rounded-2xl p-6 text-center hover:border-brand-accent/40 hover:bg-brand-surface/10 transition-all group">
+                                        <Upload className="h-7 w-7 text-brand-accent/40 mx-auto mb-2 group-hover:text-brand-accent transition-colors" />
+                                        <p className="text-xs text-brand-pale/60 mb-4 font-semibold">PDF, DOCX, or TXT — max 10MB</p>
 
-                                    <input
-                                        type="file"
-                                        accept=".pdf,.docx,.txt"
-                                        onChange={handleFileChange}
-                                        className="hidden"
-                                        id="file-upload"
-                                        disabled={!!formData.file}
-                                    />
+                                        <input
+                                            type="file"
+                                            accept=".pdf,.docx,.txt"
+                                            onChange={handleFileChange}
+                                            className="hidden"
+                                            id="file-upload"
+                                            disabled={!!formData.file}
+                                        />
 
-                                    {!formData.file && (
-                                        <label
-                                            htmlFor="file-upload"
-                                            className="inline-block px-5 py-2.5 bg-brand-mid/50 border border-brand-pale/10 hover:border-brand-accent/30 text-brand-pale hover:bg-brand-surface/40 
-                                                text-xs font-bold rounded-xl cursor-pointer transition-all duration-300"
-                                        >Choose File</label>
-                                    )}
+                                        {!formData.file && (
+                                            <label
+                                                htmlFor="file-upload"
+                                                className="inline-block px-5 py-2.5 bg-brand-mid/50 border border-brand-pale/10 hover:border-brand-accent/30 text-brand-pale hover:bg-brand-surface/40 
+                                                    text-xs font-bold rounded-xl cursor-pointer transition-all duration-300"
+                                            >Choose File</label>
+                                        )}
 
-                                    {fileName && (
-                                        <div className="mt-4 flex items-center justify-between bg-brand-surface/20 border border-brand-pale/10 rounded-xl px-5 py-3.5">
-                                            <p className="text-sm font-semibold text-brand-light truncate pr-4">
-                                                ✓ {fileName}
-                                            </p>
-                                            <button
-                                                type="button"
-                                                onClick={removeFile}
-                                                className="text-red-400 hover:bg-red-500/10 p-1.5 rounded-lg transition-colors"
-                                            >
-                                                <X className="h-4 w-4" />
-                                            </button>
-                                        </div>
-                                    )}
+                                        {fileName && (
+                                            <div className="mt-4 flex items-center justify-between bg-brand-surface/20 border border-brand-pale/10 rounded-xl px-5 py-3.5">
+                                                <p className="text-sm font-semibold text-brand-light truncate pr-4">
+                                                    ✓ {fileName}
+                                                </p>
+                                                <button
+                                                    type="button"
+                                                    onClick={removeFile}
+                                                    className="text-red-400 hover:bg-red-500/10 p-1.5 rounded-lg transition-colors"
+                                                >
+                                                    <X className="h-4 w-4" />
+                                                </button>
+                                            </div>
+                                        )}
 
-                                    {fileError && <p className="mt-3 text-xs text-red-400 font-semibold">{fileError}</p>}
-                                    {errors.file && <p className="mt-3 text-xs text-red-400 font-semibold">{errors.file}</p>}
+                                        {fileError && <p className="mt-3 text-xs text-red-400 font-semibold">{fileError}</p>}
+                                        {errors.file && <p className="mt-3 text-xs text-red-400 font-semibold">{errors.file}</p>}
+                                    </div>
                                 </div>
-                            </div>
+                            ) : (
+                                <div className="space-y-6">
+                                    <div>
+                                        <label className="block text-[10px] font-bold uppercase tracking-[2px] text-brand-accent mb-2">
+                                            Topic
+                                        </label>
+                                        <input
+                                            type="text"
+                                            name="topic"
+                                            value={formData.topic}
+                                            onChange={handleInputChange}
+                                            placeholder="e.g. World War II"
+                                            className="w-full px-5 py-3 bg-brand-surface/20 border border-brand-pale/10 text-brand-pale rounded-2xl placeholder:text-brand-pale/30 text-sm
+                                                focus:outline-none focus:border-brand-accent/60 focus:ring-1 focus:ring-brand-accent/25 transition-all"
+                                        />
+                                        {errors.topic && <p className="mt-2 text-xs text-red-400 font-semibold">{errors.topic}</p>}
+                                    </div>
+                                    <div>
+                                        <div className="flex items-center justify-between mb-2">
+                                            <label className="block text-[10px] font-bold uppercase tracking-[2px] text-brand-accent">
+                                                Topic Description
+                                            </label>
+                                            <span className={`text-[10px] font-bold ${formData.topic_description.length > 3000 ? 'text-red-400' : 'text-brand-pale/50'}`}>
+                                                {formData.topic_description.length} / 3000
+                                            </span>
+                                        </div>
+                                        <textarea
+                                            name="topic_description"
+                                            value={formData.topic_description}
+                                            onChange={handleInputChange}
+                                            placeholder="Provide a detailed description of what you want to learn about this topic..."
+                                            rows={5}
+                                            className="w-full px-5 py-3 bg-brand-surface/20 border border-brand-pale/10 text-brand-pale rounded-2xl placeholder:text-brand-pale/30 text-sm
+                                                focus:outline-none focus:border-brand-accent/60 focus:ring-1 focus:ring-brand-accent/25 transition-all resize-y"
+                                        />
+                                        {errors.topic_description && <p className="mt-2 text-xs text-red-400 font-semibold">{errors.topic_description}</p>}
+                                    </div>
+                                </div>
+                            )}
 
                             {/* Errors */}
                             {errors.general && (
@@ -666,28 +707,14 @@ export default function Sessions({ sessions = [] }) {
 
                                 <button
                                     type="submit"
-                                    disabled={isLoading}
-                                    aria-busy={isLoading}
-                                    className={`px-6 py-2.5 text-brand-deeper text-xs font-bold rounded-xl transition-all shadow-[0_0_15px_rgba(155,111,212,0.35)]
-                                        ${isLoading ? 'bg-brand-surface/40 text-brand-pale/40 cursor-not-allowed' : 'bg-brand-accent hover:bg-brand-light'}`}
+                                    className="px-6 py-2.5 text-brand-deeper text-xs font-bold rounded-xl transition-all shadow-[0_0_15px_rgba(155,111,212,0.35)] bg-brand-accent hover:bg-brand-light"
                                 >
-                                    {isLoading ? (
-                                        <span className="flex items-center gap-2">
-                                            <svg className="w-4 h-4 animate-spin" viewBox="0 0 24 24">
-                                                <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" fill="none" />
-                                                <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v4a4 4 0 00-4 4H4z" />
-                                            </svg>
-                                            Generating...
-                                        </span>
-                                    ) : 'Generate Session'}
+                                    <span className="flex items-center gap-2">
+                                        <Plus className="h-3.5 w-3.5 stroke-[3px]" />
+                                        Generate Session
+                                    </span>
                                 </button>
                             </div>
-
-                            {isLoading && (
-                                <div className="rounded-2xl border border-brand-pale/10 bg-brand-surface/10 px-4 py-3.5 text-center text-xs text-brand-accent font-semibold mt-2">
-                                    {progressMessage}
-                                </div>
-                            )}
                         </form>
                     </div>
                 </div>
