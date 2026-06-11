@@ -10,6 +10,8 @@ class GeminiService
     protected array $fallbackModels = [
         'gemini-2.5-flash',
         'gemini-2.0-flash',
+        'gemini-1.5-flash',
+        'gemini-1.5-pro',
     ];
 
     public function generateStudySession(array $input): array
