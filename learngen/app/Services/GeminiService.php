@@ -8,15 +8,15 @@ use RuntimeException;
 class GeminiService
 {
     protected array $fallbackModels = [
-        'gemini-2.0-flash-lite',
         'gemini-2.5-flash',
-        'gemini-2.5-flash-lite',
+        'gemini-2.0-flash',
+        'gemini-2.0-flash-lite',
     ];
 
     public function generateStudySession(array $input): array
     {
         $apiKey = config('services.gemini.api_key');
-        $preferredModel = config('services.gemini.model', 'gemini-2.0-flash-lite');
+        $preferredModel = config('services.gemini.model', 'gemini-2.5-flash');
 
         if (!$apiKey) {
             throw new RuntimeException('Gemini API key is not configured.');
@@ -97,6 +97,15 @@ class GeminiService
             return true;
         }
 
+        // Input too large / payload size exceeded
+        if (stripos($message, 'invalid_argument') !== false
+            || stripos($message, 'request payload size') !== false
+            || stripos($message, 'exceeds the limit') !== false
+            || stripos($message, 'input is too long') !== false
+        ) {
+            return true;
+        }
+
         return false;
     }
 
@@ -108,7 +117,7 @@ class GeminiService
         $technique = $input['technique'] ?? 'pomodoro';
         $cardCount = max(1, (int) ($input['cardCount'] ?? 10));
         $extractedText = trim((string) ($input['extractedText'] ?? ''));
-        $extractedText = mb_substr($extractedText, 0, 20000);
+        $extractedText = mb_substr($extractedText, 0, 80000);
 
         if ($technique === 'leitner') {
             return <<<PROMPT
