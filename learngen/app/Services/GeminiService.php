@@ -26,13 +26,30 @@ class GeminiService
         $prompt = $this->buildPrompt($input);
         $models = array_values(array_unique(array_merge([$preferredModel], $this->fallbackModels)));
         $lastException = null;
+        $attemptedModels = [];
 
-        foreach ($models as $model) {
+        foreach ($models as $index => $model) {
             try {
-                return $this->callGenerateContent($model, $prompt, $apiKey);
+                if ($index > 0) {
+                    // Brief pause between model fallbacks to avoid back-to-back rate limits
+                    sleep(2);
+                }
+                $result = $this->callGenerateContent($model, $prompt, $apiKey);
+                if ($index > 0) {
+                    \Log::info('Gemini fallback succeeded', ['model' => $model, 'attempt' => $index + 1]);
+                }
+                return $result;
             } catch (RuntimeException $e) {
                 $message = $e->getMessage();
                 $lastException = $e;
+                $attemptedModels[] = $model;
+
+                \Log::warning('Gemini model failed, trying fallback', [
+                    'model'    => $model,
+                    'reason'   => $message,
+                    'attempt'  => $index + 1,
+                    'of_total' => count($models),
+                ]);
 
                 if (! $this->shouldFallback($message, $model)) {
                     throw $e;
@@ -51,7 +68,7 @@ class GeminiService
             $apiKey
         );
 
-        $response = Http::asJson()->post($endpoint, [
+        $response = Http::timeout(60)->asJson()->post($endpoint, [
             'contents' => [[
                 'parts' => [[
                     'text' => $prompt,
