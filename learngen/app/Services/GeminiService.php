@@ -85,10 +85,17 @@ class GeminiService
             throw new RuntimeException("Model {$model}: {$message}");
         }
 
-        $text = data_get($response->json(), 'candidates.0.content.parts.0.text', '');
+        $text       = data_get($response->json(), 'candidates.0.content.parts.0.text', '');
+        $finishReason = data_get($response->json(), 'candidates.0.finishReason', '');
+
+        if ($finishReason === 'MAX_TOKENS') {
+            throw new RuntimeException(
+                "Model {$model}: Response was truncated (MAX_TOKENS). The document may be too large or the model output limit was hit."
+            );
+        }
 
         return [
-            'raw' => $response->json(),
+            'raw'  => $response->json(),
             'text' => $text,
         ];
     }
