@@ -140,6 +140,7 @@ class StudySessionService
             'trace' => $e->getTraceAsString()
         ]);
 
+        throw $e;
     }
 }   
 

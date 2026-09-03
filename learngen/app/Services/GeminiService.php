@@ -10,6 +10,8 @@ class GeminiService
     protected array $fallbackModels = [
         'gemini-2.5-flash',
         'gemini-2.0-flash',
+        'gemini-1.5-flash',
+        'gemini-1.5-pro',
     ];
 
     public function generateStudySession(array $input): array
@@ -24,13 +26,30 @@ class GeminiService
         $prompt = $this->buildPrompt($input);
         $models = array_values(array_unique(array_merge([$preferredModel], $this->fallbackModels)));
         $lastException = null;
+        $attemptedModels = [];
 
-        foreach ($models as $model) {
+        foreach ($models as $index => $model) {
             try {
-                return $this->callGenerateContent($model, $prompt, $apiKey);
+                if ($index > 0) {
+                    // Brief pause between model fallbacks to avoid back-to-back rate limits
+                    sleep(2);
+                }
+                $result = $this->callGenerateContent($model, $prompt, $apiKey);
+                if ($index > 0) {
+                    \Log::info('Gemini fallback succeeded', ['model' => $model, 'attempt' => $index + 1]);
+                }
+                return $result;
             } catch (RuntimeException $e) {
                 $message = $e->getMessage();
                 $lastException = $e;
+                $attemptedModels[] = $model;
+
+                \Log::warning('Gemini model failed, trying fallback', [
+                    'model'    => $model,
+                    'reason'   => $message,
+                    'attempt'  => $index + 1,
+                    'of_total' => count($models),
+                ]);
 
                 if (! $this->shouldFallback($message, $model)) {
                     throw $e;
@@ -49,7 +68,7 @@ class GeminiService
             $apiKey
         );
 
-        $response = Http::asJson()->post($endpoint, [
+        $response = Http::timeout(60)->asJson()->post($endpoint, [
             'contents' => [[
                 'parts' => [[
                     'text' => $prompt,
@@ -57,7 +76,7 @@ class GeminiService
             ]],
             'generationConfig' => [
                 'temperature' => 0.7,
-                'maxOutputTokens' => 2048,
+                'maxOutputTokens' => 8192,
             ],
         ]);
 
@@ -66,10 +85,17 @@ class GeminiService
             throw new RuntimeException("Model {$model}: {$message}");
         }
 
-        $text = data_get($response->json(), 'candidates.0.content.parts.0.text', '');
+        $text       = data_get($response->json(), 'candidates.0.content.parts.0.text', '');
+        $finishReason = data_get($response->json(), 'candidates.0.finishReason', '');
+
+        if ($finishReason === 'MAX_TOKENS') {
+            throw new RuntimeException(
+                "Model {$model}: Response was truncated (MAX_TOKENS). The document may be too large or the model output limit was hit."
+            );
+        }
 
         return [
-            'raw' => $response->json(),
+            'raw'  => $response->json(),
             'text' => $text,
         ];
     }
