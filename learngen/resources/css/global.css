@@ -1,7 +1,28 @@
+<<<<<<< HEAD
 /*@import url('https://fonts.bunny.net/css?family=playfair-display:400,600,700&family=dm-sans:300,400,500&display=swap');*/
 @import url('https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap');
 :root {
   /*brand Colors*/
+=======
+@import url('https://fonts.googleapis.com/css2?family=Poppins:ital,wght@0,300;0,400;0,500;0,600;0,700;0,800&display=swap');
+
+/* ─── CSS Custom Properties ──────────────────────────────────────────────── */
+:root,
+html.dark {
+  /* RGB channels for Tailwind */
+  --brand-deep:       15 8 32;     /* #0f0820 */
+  --brand-deeper:     26 13 46;    /* #1a0d2e */
+  --brand-mid:        67 40 102;   /* #432866 */
+  --brand-accent:     155 111 212; /* #9B6FD4 */
+  --brand-light:      201 160 240; /* #C9A0F0 */
+  --brand-pale:       224 200 255; /* #E0C8FF */
+  --brand-card:       42 16 64;    /* #2a1040 */
+  --brand-overlay:    58 31 92;    /* #3a1f5c */
+  --brand-surface:    67 40 102;   /* #432866 */
+  --brand-hover:      90 53 133;   /* #5a3585 */
+
+  /* Direct values for CSS properties */
+>>>>>>> learngen-1/feat/updated-session
   --color-deep:       #0f0820;
   --color-deeper:     #1a0d2e;
   --color-mid:        #432866;
@@ -9,7 +30,10 @@
   --color-light:      #C9A0F0;
   --color-pale:       #E0C8FF;
 
+<<<<<<< HEAD
   /*background colors*/
+=======
+>>>>>>> learngen-1/feat/updated-session
   --bg-primary:       #0f0820;
   --bg-secondary:     #1a0d2e;
   --bg-card:          #2a1040;
@@ -17,19 +41,30 @@
   --bg-surface:       #432866;
   --bg-hover:         #5a3585;
 
+<<<<<<< HEAD
   /*text colors*/
   --text-primary:     #E0C8FF;
   --text-secondary:   #1A1428;
+=======
+  /* Text */
+  --text-primary:     #E0C8FF;
+  --text-secondary:   #9B6FD4;
+>>>>>>> learngen-1/feat/updated-session
   --text-accent:      #9B6FD4;
   --text-muted:       rgba(224, 200, 255, 0.45);
   --text-faint:       rgba(224, 200, 255, 0.25);
 
+<<<<<<< HEAD
   /*brder colors  */
+=======
+  /* Borders */
+>>>>>>> learngen-1/feat/updated-session
   --border-default:   rgba(224, 200, 255, 0.12);
   --border-subtle:    rgba(224, 200, 255, 0.08);
   --border-emphasis:  rgba(224, 200, 255, 0.25);
   --border-accent:    rgba(155, 111, 212, 0.30);
 
+<<<<<<< HEAD
   /*  font families*/
   --font-display:     'Playfair Display', serif;
   --font-sans:        'DM Sans', sans-serif;
@@ -44,15 +79,117 @@
 }
 
 /*base*/
+=======
+  /* Fonts */
+  --font-display:     'Poppins', sans-serif;
+  --font-sans:        'Poppins', sans-serif;
+
+  /* Layout */
+  --page-x:           56px;
+
+  /* Radius */
+  --radius-sm:        8px;
+  --radius-md:        12px;
+  --radius-lg:        20px;
+
+  /* Glass containers */
+  --glass-bg:         rgba(26, 13, 46, 0.60);
+  --glass-border:     rgba(224, 200, 255, 0.12);
+  --glass-nav-bg:     rgba(15, 8, 32, 0.85);
+  --glass-nav-border: rgba(224, 200, 255, 0.10);
+
+  --glass-hover-bg:     rgba(67, 40, 102, 0.35);
+  --glass-hover-border: rgba(155, 111, 212, 0.30);
+  --glass-hover-shadow: rgba(155, 111, 212, 0.15);
+
+  /* Recharts Specific */
+  --chart-grid:       rgba(224, 200, 255, 0.06);
+  --chart-cursor:     rgba(155, 111, 212, 0.04);
+  --chart-bar-planned: rgba(224, 200, 255, 0.15);
+
+  /* Landing Page Specific */
+  --landing-card-bg:  rgba(26, 13, 46, 0.30);
+  --landing-glow-1:   radial-gradient(circle, rgba(155, 111, 212, 0.18) 0%, rgba(15, 8, 32, 0) 70%);
+  --landing-glow-2:   radial-gradient(circle, rgba(67, 40, 102, 0.2) 0%, rgba(15, 8, 32, 0) 70%);
+}
+
+html.light {
+  /* RGB channels for Tailwind */
+  --brand-deep:       250 249 252;  /* #FAF9FC */
+  --brand-deeper:     243 241 247;  /* #F3F1F7 */
+  --brand-mid:        218 210 232;  /* #DAD2E8 */
+  --brand-accent:     124 58 237;   /* #7C3AED (rich purple) */
+  --brand-light:      109 40 217;   /* #6D28D9 */
+  --brand-pale:       30 20 50;     /* #1E1432 (high contrast text) */
+  --brand-card:       255 255 255;  /* #FFFFFF */
+  --brand-overlay:    235 230 242;  /* #EBE6F2 */
+  --brand-surface:    226 218 237;  /* #E2DAED */
+  --brand-hover:      215 204 230;  /* #D7CCE6 */
+
+  /* Direct values for CSS properties */
+  --color-deep:       #FAF9FC;
+  --color-deeper:     #F3F1F7;
+  --color-mid:        #DAD2E8;
+  --color-accent:     #7C3AED;
+  --color-light:      #6D28D9;
+  --color-pale:       #1E1432;
+
+  --bg-primary:       #FAF9FC;
+  --bg-secondary:     #F3F1F7;
+  --bg-card:          #FFFFFF;
+  --bg-overlay:       #EBE6F2;
+  --bg-surface:       #E2DAED;
+  --bg-hover:         #D7CCE6;
+
+  /* Text */
+  --text-primary:     #1E1432;
+  --text-secondary:   #7C3AED;
+  --text-accent:      #7C3AED;
+  --text-muted:       rgba(30, 20, 50, 0.60);
+  --text-faint:       rgba(30, 20, 50, 0.35);
+
+  /* Borders */
+  --border-default:   rgba(26, 13, 46, 0.08);
+  --border-subtle:    rgba(26, 13, 46, 0.05);
+  --border-emphasis:  rgba(26, 13, 46, 0.15);
+  --border-accent:    rgba(124, 58, 237, 0.20);
+
+  /* Glass containers */
+  --glass-bg:         rgba(255, 255, 255, 0.60);
+  --glass-border:     rgba(26, 13, 46, 0.08);
+  --glass-nav-bg:     rgba(250, 249, 252, 0.85);
+  --glass-nav-border: rgba(26, 13, 46, 0.06);
+
+  --glass-hover-bg:     rgba(124, 58, 237, 0.06);
+  --glass-hover-border: rgba(124, 58, 237, 0.15);
+  --glass-hover-shadow: rgba(124, 58, 237, 0.06);
+
+  /* Recharts Specific */
+  --chart-grid:       rgba(26, 13, 46, 0.06);
+  --chart-cursor:     rgba(124, 58, 237, 0.04);
+  --chart-bar-planned: rgba(26, 13, 46, 0.10);
+
+  /* Landing Page Specific */
+  --landing-card-bg:  rgba(255, 255, 255, 0.70);
+  --landing-glow-1:   radial-gradient(circle, rgba(124, 58, 237, 0.10) 0%, rgba(250, 249, 252, 0) 70%);
+  --landing-glow-2:   radial-gradient(circle, rgba(218, 210, 232, 0.20) 0%, rgba(250, 249, 252, 0) 70%);
+}
+
+/* ─── Reset ──────────────────────────────────────────────────────────────── */
+>>>>>>> learngen-1/feat/updated-session
 *, *::before, *::after {
   box-sizing: border-box;
   margin: 0;
   padding: 0;
 }
 
+<<<<<<< HEAD
 html {
   scroll-behavior: smooth;
 }
+=======
+html { scroll-behavior: smooth; }
+>>>>>>> learngen-1/feat/updated-session
 
 body {
   font-family: 'Poppins', system-ui, sans-serif;
@@ -60,24 +197,39 @@ body {
   background-color: var(--bg-primary);
   color: var(--text-primary);
   overflow-x: hidden;
+<<<<<<< HEAD
 }
 
 /*scrollbar*/
+=======
+  transition: background-color 0.3s, color 0.3s;
+}
+
+/* ─── Scrollbar ──────────────────────────────────────────────────────────── */
+>>>>>>> learngen-1/feat/updated-session
 ::-webkit-scrollbar           { width: 4px; }
 ::-webkit-scrollbar-track     { background: var(--bg-primary); }
 ::-webkit-scrollbar-thumb     { background: var(--bg-surface); border-radius: 2px; }
 
+<<<<<<< HEAD
 /*typograpy*/
 .font-display   { font-family: var(--font-display); }
 .font-sans      { font-family: var(--font-sans); }
 
 /*text colors */
+=======
+/* ─── Typography utilities ───────────────────────────────────────────────── */
+.font-display { font-family: var(--font-display); }
+.font-sans    { font-family: var(--font-sans); }
+
+>>>>>>> learngen-1/feat/updated-session
 .text-primary   { color: var(--text-primary); }
 .text-secondary { color: var(--text-secondary); }
 .text-accent    { color: var(--text-accent); }
 .text-muted     { color: var(--text-muted); }
 .text-faint     { color: var(--text-faint); }
 
+<<<<<<< HEAD
 /*text bg*/
 .bg-primary     { background-color: var(--bg-primary); }
 .bg-secondary   { background-color: var(--bg-secondary); }
@@ -92,13 +244,19 @@ body {
 .border-accent    { border-color: var(--border-accent); }
 
 /*gradient text*/
+=======
+/* Gradient text */
+>>>>>>> learngen-1/feat/updated-session
 .text-gradient-pale-accent {
   background: linear-gradient(135deg, var(--color-pale), var(--color-accent));
   -webkit-background-clip: text;
   -webkit-text-fill-color: transparent;
   background-clip: text;
 }
+<<<<<<< HEAD
 
+=======
+>>>>>>> learngen-1/feat/updated-session
 .text-gradient-accent-mid {
   background: linear-gradient(135deg, var(--color-accent), var(--color-mid));
   -webkit-background-clip: text;
@@ -106,15 +264,36 @@ body {
   background-clip: text;
 }
 
+<<<<<<< HEAD
 /*page layotu*/
 .page-x { padding-left: var(--page-x); padding-right: var(--page-x); }
 
 /*animations*/
+=======
+/* ─── Background utilities ───────────────────────────────────────────────── */
+.bg-primary   { background-color: var(--bg-primary); }
+.bg-secondary { background-color: var(--bg-secondary); }
+.bg-card      { background-color: var(--bg-card); }
+.bg-overlay   { background-color: var(--bg-overlay); }
+.bg-surface   { background-color: var(--bg-surface); }
+
+/* ─── Border utilities ───────────────────────────────────────────────────── */
+.border-default  { border-color: var(--border-default); }
+.border-subtle   { border-color: var(--border-subtle); }
+.border-emphasis { border-color: var(--border-emphasis); }
+.border-accent   { border-color: var(--border-accent); }
+
+/* ─── Layout ─────────────────────────────────────────────────────────────── */
+.page-x { padding-left: var(--page-x); padding-right: var(--page-x); }
+
+/* ─── Keyframes ──────────────────────────────────────────────────────────── */
+>>>>>>> learngen-1/feat/updated-session
 @keyframes fade-up {
   from { opacity: 0; transform: translateY(24px); }
   to   { opacity: 1; transform: translateY(0); }
 }
 
+<<<<<<< HEAD
 .fade-up   { animation: fade-up .7s ease forwards; opacity: 0; }
 .delay-100 { animation-delay: .10s; }
 .delay-200 { animation-delay: .22s; }
@@ -123,6 +302,104 @@ body {
 .delay-500 { animation-delay: .65s; }
 
 /*section labels*/
+=======
+@keyframes fade-in {
+  from { opacity: 0; }
+  to   { opacity: 1; }
+}
+
+@keyframes scale-in {
+  from { opacity: 0; transform: scale(0.92); }
+  to   { opacity: 1; transform: scale(1); }
+}
+
+@keyframes slide-in-left {
+  from { transform: translateX(-100%); }
+  to   { transform: translateX(0); }
+}
+
+@keyframes pulse-glow {
+  0%, 100% { opacity: 0.7; box-shadow: 0 0 8px 2px rgba(155,111,212,0.3); }
+  50%       { opacity: 1;   box-shadow: 0 0 18px 6px rgba(155,111,212,0.55); }
+}
+
+@keyframes float {
+  0%, 100% { transform: translateY(0px); }
+  50%       { transform: translateY(-10px); }
+}
+
+@keyframes shimmer {
+  from { background-position: -200% 0; }
+  to   { background-position: 200% 0; }
+}
+
+@keyframes draw-check {
+  from { stroke-dashoffset: 60; }
+  to   { stroke-dashoffset: 0; }
+}
+
+@keyframes ring-countdown {
+  from { stroke-dashoffset: 0; }
+  to   { stroke-dashoffset: 283; }
+}
+
+@keyframes glow-pulse {
+  0%, 100% { opacity: 1; }
+  50%       { opacity: 0.4; }
+}
+
+/* ─── Animation utility classes ──────────────────────────────────────────── */
+.fade-up   { animation: fade-up 0.7s ease forwards; opacity: 0; }
+.fade-in   { animation: fade-in 0.5s ease forwards; opacity: 0; }
+.scale-in  { animation: scale-in 0.25s cubic-bezier(0.34,1.56,0.64,1) forwards; }
+.float     { animation: float 4s ease-in-out infinite; }
+
+/* Stagger delays */
+.delay-100 { animation-delay: 0.10s; }
+.delay-200 { animation-delay: 0.22s; }
+.delay-300 { animation-delay: 0.36s; }
+.delay-400 { animation-delay: 0.50s; }
+.delay-500 { animation-delay: 0.65s; }
+.delay-600 { animation-delay: 0.80s; }
+
+.stagger-1 { animation-delay: 0.05s; }
+.stagger-2 { animation-delay: 0.12s; }
+.stagger-3 { animation-delay: 0.20s; }
+.stagger-4 { animation-delay: 0.28s; }
+.stagger-5 { animation-delay: 0.37s; }
+.stagger-6 { animation-delay: 0.46s; }
+
+/* ─── Glass card ─────────────────────────────────────────────────────────── */
+.glass-card {
+  background: var(--glass-bg);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  border: 1px solid var(--glass-border);
+  border-radius: var(--radius-lg);
+  transition: background 0.3s, border-color 0.3s;
+}
+
+.glass-card-hover {
+  transition: background 0.25s, border-color 0.25s, transform 0.2s, box-shadow 0.2s;
+}
+.glass-card-hover:hover {
+  background: var(--glass-hover-bg);
+  border-color: var(--glass-hover-border);
+  transform: translateY(-2px);
+  box-shadow: 0 12px 40px var(--glass-hover-shadow);
+}
+
+/* ─── Glass nav ──────────────────────────────────────────────────────────── */
+.glass-nav {
+  background: var(--glass-nav-bg);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  border-bottom: 1px solid var(--glass-nav-border);
+  transition: background-color 0.3s, border-color 0.3s;
+}
+
+/* ─── Section label ──────────────────────────────────────────────────────── */
+>>>>>>> learngen-1/feat/updated-session
 .section-label {
   display: flex;
   align-items: center;
@@ -142,6 +419,7 @@ body {
   flex-shrink: 0;
 }
 
+<<<<<<< HEAD
 /*buttons*/
 .btn-primary {
   display: inline-flex;
@@ -150,17 +428,37 @@ body {
   color: #fff;
   border: none;
   padding: 15px 34px;
+=======
+/* ─── Buttons ────────────────────────────────────────────────────────────── */
+.btn-primary {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  background: var(--color-accent);
+  color: #fff;
+  border: none;
+  padding: 14px 32px;
+>>>>>>> learngen-1/feat/updated-session
   border-radius: var(--radius-sm);
   font-family: var(--font-sans);
   font-size: 14px;
   font-weight: 500;
   cursor: pointer;
   text-decoration: none;
+<<<<<<< HEAD
   transition: background .2s, transform .15s;
 }
 .btn-primary:hover {
   background: var(--bg-hover);
   transform: translateY(-1px);
+=======
+  transition: background 0.2s, transform 0.15s, box-shadow 0.2s;
+}
+.btn-primary:hover {
+  background: var(--bg-hover);
+  transform: translateY(-2px);
+  box-shadow: 0 8px 24px var(--glass-hover-shadow);
+>>>>>>> learngen-1/feat/updated-session
 }
 
 .btn-ghost {
@@ -168,15 +466,25 @@ body {
   align-items: center;
   gap: 8px;
   background: transparent;
+<<<<<<< HEAD
   color: var(--text-secondary);
+=======
+  color: var(--text-muted);
+>>>>>>> learngen-1/feat/updated-session
   border: none;
   font-family: var(--font-sans);
   font-size: 14px;
   cursor: pointer;
   text-decoration: none;
+<<<<<<< HEAD
   transition: gap .2s;
 }
 .btn-ghost:hover { gap: 12px; }
+=======
+  transition: gap 0.2s, color 0.2s;
+}
+.btn-ghost:hover { gap: 12px; color: var(--text-primary); }
+>>>>>>> learngen-1/feat/updated-session
 
 .btn-nav {
   background: var(--bg-surface);
@@ -188,11 +496,75 @@ body {
   font-size: 13px;
   cursor: pointer;
   text-decoration: none;
+<<<<<<< HEAD
   transition: background .2s;
 }
 .btn-nav:hover { background: var(--bg-hover); }
 
 
+=======
+  transition: background 0.2s, transform 0.15s;
+}
+.btn-nav:hover { background: var(--bg-hover); transform: translateY(-1px); }
+
+.btn-danger {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  background: rgba(239,68,68,0.15);
+  color: #f87171;
+  border: 1px solid rgba(239,68,68,0.25);
+  padding: 12px 24px;
+  border-radius: var(--radius-sm);
+  font-family: var(--font-sans);
+  font-size: 14px;
+  font-weight: 500;
+  cursor: pointer;
+  text-decoration: none;
+  transition: background 0.2s, border-color 0.2s, transform 0.15s;
+}
+.btn-danger:hover {
+  background: rgba(239,68,68,0.25);
+  border-color: rgba(239,68,68,0.45);
+  transform: translateY(-1px);
+}
+
+/* ─── Theme-Aware Form Inputs ────────────────────────────────────────────── */
+.input-dark {
+  width: 100%;
+  background: var(--glass-bg);
+  border: 1px solid var(--border-emphasis);
+  border-radius: var(--radius-md);
+  color: var(--text-primary);
+  padding: 12px 16px;
+  font-family: var(--font-sans);
+  font-size: 14px;
+  transition: border-color 0.2s, box-shadow 0.2s, background-color 0.3s, color 0.3s;
+  outline: none;
+}
+.input-dark::placeholder { color: var(--text-faint); }
+.input-dark:focus {
+  border-color: var(--color-accent);
+  box-shadow: 0 0 0 3px var(--border-accent);
+}
+.input-dark.error {
+  border-color: rgba(239,68,68,0.50);
+  box-shadow: 0 0 0 3px rgba(239,68,68,0.10);
+}
+
+.label-dark {
+  display: block;
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 2.5px;
+  text-transform: uppercase;
+  color: var(--text-secondary);
+  margin-bottom: 8px;
+  font-family: var(--font-sans);
+}
+
+/* ─── Badge ──────────────────────────────────────────────────────────────── */
+>>>>>>> learngen-1/feat/updated-session
 .badge {
   display: inline-block;
   font-size: 10px;
@@ -202,9 +574,43 @@ body {
   border: 1px solid var(--border-accent);
   padding: 4px 12px;
   border-radius: 20px;
+<<<<<<< HEAD
 }
 
 /*cards*/
+=======
+  font-family: var(--font-sans);
+}
+
+/* ─── Glow status dot ────────────────────────────────────────────────────── */
+.glow-dot {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--color-accent);
+  animation: glow-pulse 2s ease-in-out infinite;
+  box-shadow: 0 0 8px var(--border-accent);
+}
+.glow-dot.green  { background: #34d399; box-shadow: 0 0 8px rgba(52,211,153,0.6); }
+.glow-dot.yellow { background: #fbbf24; box-shadow: 0 0 8px rgba(251,191,36,0.6); }
+.glow-dot.red    { background: #f87171; box-shadow: 0 0 8px rgba(248,113,113,0.6); }
+
+/* ─── Shimmer skeleton ───────────────────────────────────────────────────── */
+.skeleton {
+  background: linear-gradient(
+    90deg,
+    var(--bg-card) 25%,
+    var(--bg-hover) 50%,
+    var(--bg-card) 75%
+  );
+  background-size: 200% 100%;
+  animation: shimmer 1.6s linear infinite;
+  border-radius: var(--radius-md);
+}
+
+/* ─── Cards ──────────────────────────────────────────────────────────────── */
+>>>>>>> learngen-1/feat/updated-session
 .card {
   border: 1px solid var(--border-default);
   border-radius: var(--radius-lg);
@@ -213,6 +619,7 @@ body {
 
 .card-body {
   padding: 48px 44px;
+<<<<<<< HEAD
   background: rgba(26, 13, 46, 0.70);
   transition: background .3s;
   position: relative;
@@ -220,6 +627,15 @@ body {
 .card-body:hover { background: rgba(67, 40, 102, 0.20); }
 
 /*divider*/
+=======
+  background: var(--glass-bg);
+  transition: background 0.3s;
+  position: relative;
+}
+.card-body:hover { background: var(--glass-hover-bg); }
+
+/* ─── Section divider ────────────────────────────────────────────────────── */
+>>>>>>> learngen-1/feat/updated-session
 .section-divider {
   display: flex;
   align-items: center;
@@ -242,14 +658,85 @@ body {
   white-space: nowrap;
 }
 
+<<<<<<< HEAD
 /*grid bg*/
+=======
+/* ─── Hero grid background ───────────────────────────────────────────────── */
+>>>>>>> learngen-1/feat/updated-session
 .hero-grid-bg {
   position: absolute;
   inset: 0;
   background-image:
+<<<<<<< HEAD
     linear-gradient(rgba(224, 200, 255, 0.04) 1px, transparent 1px),
     linear-gradient(90deg, rgba(224, 200, 255, 0.04) 1px, transparent 1px);
   background-size: 80px 80px;
   mask-image: radial-gradient(ellipse 80% 80% at 50% 50%, black 30%, transparent 100%);
   pointer-events: none;
+=======
+    linear-gradient(var(--border-default) 1px, transparent 1px),
+    linear-gradient(90deg, var(--border-default) 1px, transparent 1px);
+  background-size: 80px 80px;
+  mask-image: radial-gradient(ellipse 80% 80% at 50% 50%, black 30%, transparent 100%);
+  pointer-events: none;
+}
+
+/* ─── 3D card flip ───────────────────────────────────────────────────────── */
+.flip-container {
+  perspective: 1000px;
+}
+.flip-inner {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  transform-style: preserve-3d;
+  transition: transform 0.5s ease;
+}
+.flip-container.flipped .flip-inner {
+  transform: rotateY(180deg);
+}
+.flip-front,
+.flip-back {
+  position: absolute;
+  inset: 0;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+}
+.flip-back {
+  transform: rotateY(180deg);
+}
+
+/* ─── SVG animated checkmark ─────────────────────────────────────────────── */
+.check-path {
+  stroke-dasharray: 60;
+  stroke-dashoffset: 60;
+  animation: draw-check 0.6s ease 0.3s forwards;
+}
+
+/* ─── Progress bar ───────────────────────────────────────────────────────── */
+.progress-track {
+  width: 100%;
+  height: 6px;
+  background: var(--border-default);
+  border-radius: 9999px;
+  overflow: hidden;
+}
+.progress-fill {
+  height: 100%;
+  background: linear-gradient(90deg, var(--color-mid), var(--color-accent));
+  border-radius: 9999px;
+  transition: width 0.6s ease;
+}
+
+/* ─── Sticky page header ─────────────────────────────────────────────────── */
+.page-header {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  background: var(--glass-nav-bg);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  border-bottom: 1px solid var(--glass-nav-border);
+  padding: 16px 32px;
+>>>>>>> learngen-1/feat/updated-session
 }

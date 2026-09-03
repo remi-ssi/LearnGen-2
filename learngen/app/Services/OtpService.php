@@ -71,7 +71,13 @@ class OtpService
 
     public function verify(object $userOrEmail, string $purpose, string $otp, int $otpLength = 6): bool
     {
+<<<<<<< HEAD
         if (!preg_match('/^\d{' . $otpLength . '}$/', $otp)) {
+=======
+        $otp = preg_replace('/\D/', '', $otp) ?? '';
+
+        if (! preg_match('/^\d{'.$otpLength.'}$/', $otp)) {
+>>>>>>> learngen-1/feat/updated-session
             return false;
         }
 

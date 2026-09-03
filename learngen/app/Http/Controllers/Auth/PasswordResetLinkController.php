@@ -3,7 +3,13 @@
 namespace App\Http\Controllers\Auth;
 
 use App\Http\Controllers\Controller;
+<<<<<<< HEAD
 use App\Services\OtpService;
+=======
+use App\Mail\OtpMail;
+use App\Services\OtpService;
+use Illuminate\Support\Facades\Mail;
+>>>>>>> learngen-1/feat/updated-session
 
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -35,6 +41,7 @@ class PasswordResetLinkController extends Controller
         $user = \App\Models\User::where('email', $email)->first();
 
         if ($user) {
+<<<<<<< HEAD
             \Illuminate\Support\Facades\Mail::raw(
                 "Your LearnGen password reset code is: {$otp}",
                 function ($message) use ($user) {
@@ -42,6 +49,13 @@ class PasswordResetLinkController extends Controller
                     $message->subject('LearnGen password reset code');
                 }
             );
+=======
+            Mail::to($user->email)->send(new OtpMail(
+                otp: $otp,
+                purpose: OtpService::PURPOSE_PASSWORD_RESET,
+                recipientName: $user->first_name,
+            ));
+>>>>>>> learngen-1/feat/updated-session
         }
 
         return redirect()->route('password.reset.otp', ['email' => urlencode($email)]);

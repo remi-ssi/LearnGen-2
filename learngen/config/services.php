@@ -46,4 +46,12 @@ return [
         'model' => env('GEMINI_MODEL', 'gemini-2.0-flash-lite'),
     ],
 
+<<<<<<< HEAD
+=======
+    'auth_payload' => [
+        'private_key' => env('AUTH_PAYLOAD_PRIVATE_KEY'),
+        'public_key' => env('AUTH_PAYLOAD_PUBLIC_KEY'),
+    ],
+
+>>>>>>> learngen-1/feat/updated-session
 ];

@@ -2,11 +2,16 @@
 
 namespace App\Providers;
 
+<<<<<<< HEAD
 use App\Services\EmailVerificationTokenService;
 use Illuminate\Auth\Notifications\VerifyEmail;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
 use Illuminate\Notifications\Messages\MailMessage;
+=======
+use Illuminate\Cache\RateLimiting\Limit;
+use Illuminate\Http\Request;
+>>>>>>> learngen-1/feat/updated-session
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\URL;
 use Illuminate\Support\Facades\Vite;
@@ -28,7 +33,10 @@ class AppServiceProvider extends ServiceProvider
     public function boot(): void
     {
         $this->RateLimiting();
+<<<<<<< HEAD
         $this->configureVerifyEmailNotification();
+=======
+>>>>>>> learngen-1/feat/updated-session
 
         if (! app()->environment('local')) {
             URL::forceScheme('https');
@@ -37,6 +45,7 @@ class AppServiceProvider extends ServiceProvider
         Vite::prefetch(concurrency: 3);
     }
 
+<<<<<<< HEAD
     protected function configureVerifyEmailNotification(): void
     {
         VerifyEmail::createUrlUsing(function (object $notifiable): string {
@@ -62,6 +71,8 @@ class AppServiceProvider extends ServiceProvider
         });
     }
 
+=======
+>>>>>>> learngen-1/feat/updated-session
     protected function RateLimiting(): void
     {
         RateLimiter::for('api', function (Request $request){

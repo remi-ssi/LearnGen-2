@@ -1,14 +1,23 @@
 import { Head, useForm } from '@inertiajs/react';
 import AuthLayout from '@/Layouts/AuthLayout';
+<<<<<<< HEAD
 import { useState } from 'react';
 
 export default function VerifyEmailOtp({ status }) {
 	const { post, processing, setData, data } = useForm({
+=======
+
+const normalizeOtp = (value) => value.replace(/\D/g, '').slice(0, 6);
+
+export default function VerifyEmailOtp({ status }) {
+	const { data, setData, post, processing, errors, transform } = useForm({
+>>>>>>> learngen-1/feat/updated-session
 		otp: '',
 	});
 
 	const submit = (e) => {
 		e.preventDefault();
+<<<<<<< HEAD
 		post(route('verification.verify-otp'));
 	};
 
@@ -17,6 +26,25 @@ export default function VerifyEmailOtp({ status }) {
 	const syncOtp = (value) => {
 		setLocalOtp(value);
 		setData('otp', value);
+=======
+
+		transform((formData) => ({
+			otp: normalizeOtp(formData.otp),
+		}));
+
+		post(route('verification.verify-otp'), {
+			preserveScroll: true,
+		});
+	};
+
+	const handleOtpChange = (value) => {
+		setData('otp', normalizeOtp(value));
+	};
+
+	const handleOtpPaste = (e) => {
+		e.preventDefault();
+		handleOtpChange(e.clipboardData.getData('text'));
+>>>>>>> learngen-1/feat/updated-session
 	};
 
 	return (
@@ -39,6 +67,7 @@ export default function VerifyEmailOtp({ status }) {
 					<form onSubmit={submit} className="flex flex-col gap-4">
 						<input
 							inputMode="numeric"
+<<<<<<< HEAD
 							pattern="[0-9]*"
 							maxLength={6}
 							type="text"
@@ -52,6 +81,27 @@ export default function VerifyEmailOtp({ status }) {
 						<button
 							type="submit"
 							disabled={processing}
+=======
+							autoComplete="one-time-code"
+							type="text"
+							name="otp"
+							value={data.otp}
+							onChange={(e) => handleOtpChange(e.target.value)}
+							onPaste={handleOtpPaste}
+							placeholder="000000"
+							className="w-full rounded-xl border border-border-default bg-white/5 px-4 py-[14px] text-center text-sm tracking-[0.35em] text-text-primary outline-none focus:border-accent"
+						/>
+
+						{errors.otp && (
+							<p className="rounded-lg border border-red-400/30 bg-red-400/10 px-3 py-2 text-sm text-red-300">
+								{errors.otp}
+							</p>
+						)}
+
+						<button
+							type="submit"
+							disabled={processing || data.otp.length !== 6}
+>>>>>>> learngen-1/feat/updated-session
 							className="w-full rounded-xl bg-accent py-[14px] text-sm font-medium text-white transition-colors hover:bg-purple-500 disabled:cursor-not-allowed disabled:opacity-60"
 						>
 							{processing ? 'Verifying...' : 'Verify code'}
@@ -71,4 +121,7 @@ export default function VerifyEmailOtp({ status }) {
 		</AuthLayout>
 	);
 }
+<<<<<<< HEAD
 
+=======
+>>>>>>> learngen-1/feat/updated-session

@@ -8,15 +8,26 @@ use RuntimeException;
 class GeminiService
 {
     protected array $fallbackModels = [
+<<<<<<< HEAD
         'gemini-2.0-flash-lite',
         'gemini-2.5-flash',
         'gemini-2.5-flash-lite',
+=======
+        'gemini-2.5-flash',
+        'gemini-2.0-flash',
+        'gemini-1.5-flash',
+        'gemini-1.5-pro',
+>>>>>>> learngen-1/feat/updated-session
     ];
 
     public function generateStudySession(array $input): array
     {
         $apiKey = config('services.gemini.api_key');
+<<<<<<< HEAD
         $preferredModel = config('services.gemini.model', 'gemini-2.0-flash-lite');
+=======
+        $preferredModel = config('services.gemini.model', 'gemini-2.5-flash');
+>>>>>>> learngen-1/feat/updated-session
 
         if (!$apiKey) {
             throw new RuntimeException('Gemini API key is not configured.');
@@ -25,6 +36,7 @@ class GeminiService
         $prompt = $this->buildPrompt($input);
         $models = array_values(array_unique(array_merge([$preferredModel], $this->fallbackModels)));
         $lastException = null;
+<<<<<<< HEAD
 
         foreach ($models as $model) {
             try {
@@ -32,6 +44,32 @@ class GeminiService
             } catch (RuntimeException $e) {
                 $message = $e->getMessage();
                 $lastException = $e;
+=======
+        $attemptedModels = [];
+
+        foreach ($models as $index => $model) {
+            try {
+                if ($index > 0) {
+                    // Brief pause between model fallbacks to avoid back-to-back rate limits
+                    sleep(2);
+                }
+                $result = $this->callGenerateContent($model, $prompt, $apiKey);
+                if ($index > 0) {
+                    \Log::info('Gemini fallback succeeded', ['model' => $model, 'attempt' => $index + 1]);
+                }
+                return $result;
+            } catch (RuntimeException $e) {
+                $message = $e->getMessage();
+                $lastException = $e;
+                $attemptedModels[] = $model;
+
+                \Log::warning('Gemini model failed, trying fallback', [
+                    'model'    => $model,
+                    'reason'   => $message,
+                    'attempt'  => $index + 1,
+                    'of_total' => count($models),
+                ]);
+>>>>>>> learngen-1/feat/updated-session
 
                 if (! $this->shouldFallback($message, $model)) {
                     throw $e;
@@ -50,7 +88,11 @@ class GeminiService
             $apiKey
         );
 
+<<<<<<< HEAD
         $response = Http::asJson()->post($endpoint, [
+=======
+        $response = Http::timeout(60)->asJson()->post($endpoint, [
+>>>>>>> learngen-1/feat/updated-session
             'contents' => [[
                 'parts' => [[
                     'text' => $prompt,
@@ -58,7 +100,11 @@ class GeminiService
             ]],
             'generationConfig' => [
                 'temperature' => 0.7,
+<<<<<<< HEAD
                 'maxOutputTokens' => 2048,
+=======
+                'maxOutputTokens' => 8192,
+>>>>>>> learngen-1/feat/updated-session
             ],
         ]);
 
@@ -67,10 +113,24 @@ class GeminiService
             throw new RuntimeException("Model {$model}: {$message}");
         }
 
+<<<<<<< HEAD
         $text = data_get($response->json(), 'candidates.0.content.parts.0.text', '');
 
         return [
             'raw' => $response->json(),
+=======
+        $text       = data_get($response->json(), 'candidates.0.content.parts.0.text', '');
+        $finishReason = data_get($response->json(), 'candidates.0.finishReason', '');
+
+        if ($finishReason === 'MAX_TOKENS') {
+            throw new RuntimeException(
+                "Model {$model}: Response was truncated (MAX_TOKENS). The document may be too large or the model output limit was hit."
+            );
+        }
+
+        return [
+            'raw'  => $response->json(),
+>>>>>>> learngen-1/feat/updated-session
             'text' => $text,
         ];
     }
@@ -97,6 +157,18 @@ class GeminiService
             return true;
         }
 
+<<<<<<< HEAD
+=======
+        // Input too large / payload size exceeded
+        if (stripos($message, 'invalid_argument') !== false
+            || stripos($message, 'request payload size') !== false
+            || stripos($message, 'exceeds the limit') !== false
+            || stripos($message, 'input is too long') !== false
+        ) {
+            return true;
+        }
+
+>>>>>>> learngen-1/feat/updated-session
         return false;
     }
 
@@ -107,8 +179,21 @@ class GeminiService
         $difficulty = $input['difficulty'] ?? 'medium';
         $technique = $input['technique'] ?? 'pomodoro';
         $cardCount = max(1, (int) ($input['cardCount'] ?? 10));
+<<<<<<< HEAD
         $extractedText = trim((string) ($input['extractedText'] ?? ''));
         $extractedText = mb_substr($extractedText, 0, 20000);
+=======
+        
+        $hasTopic = !empty($input['topic']) && !empty($input['topic_description']);
+        $extractedText = trim((string) ($input['extractedText'] ?? ''));
+        $extractedText = mb_substr($extractedText, 0, 80000);
+
+        if ($hasTopic) {
+            $sourceSection = "Topic: " . $input['topic'] . "\nDescription:\n" . $input['topic_description'];
+        } else {
+            $sourceSection = "Source material:\n" . $extractedText;
+        }
+>>>>>>> learngen-1/feat/updated-session
 
         if ($technique === 'leitner') {
             return <<<PROMPT
@@ -121,8 +206,12 @@ Available time: {$availableTime} minutes
 Difficulty: {$difficulty}
 Number of cards: {$cardCount}
 
+<<<<<<< HEAD
 Source material:
 {$extractedText}
+=======
+{$sourceSection}
+>>>>>>> learngen-1/feat/updated-session
 
 Return JSON in this shape:
 {
@@ -150,8 +239,12 @@ Available time: {$availableTime} minutes
 Difficulty: {$difficulty}
 Study technique: {$technique}
 
+<<<<<<< HEAD
 Source material:
 {$extractedText}
+=======
+{$sourceSection}
+>>>>>>> learngen-1/feat/updated-session
 
 Return JSON in this shape:
 {
@@ -242,6 +335,10 @@ PROMPT;
                     'question' => (string) ($card['question'] ?? 'Card ' . ($index + 1)),
                     'answer' => (string) ($card['answer'] ?? ''),
                     'box' => (int) ($card['box'] ?? 1),
+<<<<<<< HEAD
+=======
+                    'nextReviewTurn' => 0,
+>>>>>>> learngen-1/feat/updated-session
                 ];
             }
 

@@ -4,6 +4,16 @@
         <meta charset="utf-8">
         <meta name="viewport" content="width=device-width, initial-scale=1">
 
+<<<<<<< HEAD
+=======
+        <script>
+            (function () {
+                const theme = localStorage.getItem('theme') || 'dark';
+                document.documentElement.classList.add(theme);
+            })();
+        </script>
+
+>>>>>>> learngen-1/feat/updated-session
         <title inertia>{{ config('app.name', 'Laravel') }}</title>
 
         <!-- Fonts -->
