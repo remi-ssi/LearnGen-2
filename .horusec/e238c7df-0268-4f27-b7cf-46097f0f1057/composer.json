@@ -1,0 +1,6 @@
+{
+    "require": {
+        "spatie/pdf-to-text": "^1.54",
+        "phpoffice/phpword": "^1.1"
+    }
+}
