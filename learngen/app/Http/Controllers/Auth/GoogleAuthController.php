@@ -9,6 +9,7 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
 use Laravel\Socialite\Contracts\User as SocialiteUser;
 use Laravel\Socialite\Facades\Socialite;
@@ -18,17 +19,30 @@ class GoogleAuthController extends Controller
 {
     public function redirect(): RedirectResponse
     {
-        /** @var RedirectResponse $response */
-        $response = Socialite::driver('google')->redirect();
+        try {
+            /** @var RedirectResponse $response */
+            $response = Socialite::driver('google')->redirect();
 
-        return $response;
+            return $response;
+        } catch (Throwable $exception) {
+            Log::error('Google sign-in could not start.', [
+                'exception' => $exception,
+            ]);
+
+            return redirect()->route('login')
+                ->withErrors(['email' => 'Google sign-in is not available right now.']);
+        }
     }
 
     public function callback(Request $request): RedirectResponse
     {
         try {
             $googleUser = Socialite::driver('google')->stateless()->user();
-        } catch (Throwable) {
+        } catch (Throwable $exception) {
+            Log::error('Google sign-in callback failed.', [
+                'exception' => $exception,
+            ]);
+
             return redirect()->route('login')
                 ->withErrors(['email' => 'Google sign-in failed. Please try again.']);
         }

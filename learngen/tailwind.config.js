@@ -13,9 +13,6 @@ export default {
     theme: {
         extend: {
             fontFamily: {
-<<<<<<< HEAD
-                sans: ['Figtree', ...defaultTheme.fontFamily.sans],
-=======
                 sans: ['Poppins', 'Figtree', ...defaultTheme.fontFamily.sans],
                 display: ['Poppins', ...defaultTheme.fontFamily.sans],
             },
@@ -74,7 +71,6 @@ export default {
             },
             backgroundImage: {
                 'gradient-radial': 'radial-gradient(var(--tw-gradient-stops))',
->>>>>>> learngen-1/feat/updated-session
             },
         },
     },

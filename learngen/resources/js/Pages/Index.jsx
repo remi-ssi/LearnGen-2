@@ -1,21 +1,3 @@
-<<<<<<< HEAD
-import { Head } from '@inertiajs/react';
-import CubeLogo, { CubeLogoSmall } from '@/Components/ApplicationLogo';
-
-function PipelineStep({ number, title, description, icon }) {
-  return (
-    <div className="flex flex-col items-start">
-      <div className="mb-6 flex h-12 w-12 items-center justify-center rounded-full border border-border-default/80 bg-purple-950/20">
-        {icon}
-      </div>
-      <p className="mb-2 text-[10px] uppercase tracking-[2px] text-accent">
-        {number}
-      </p>
-      <h3 className="font-display mb-2.5 text-[15px] sm:text-[17px] leading-tight text-text-primary">
-        {title}
-      </h3>
-      <p className="text-xs sm:text-[13px] leading-relaxed text-text-muted">
-=======
 import { useState, useEffect } from 'react';
 import { Head } from '@inertiajs/react';
 import CubeLogo, { CubeLogoSmall } from '@/Components/ApplicationLogo';
@@ -34,7 +16,6 @@ function PipelineStep({ number, title, description, icon }) {
         {title}
       </h3>
       <p className="text-xs sm:text-sm leading-relaxed text-brand-pale/60">
->>>>>>> learngen-1/feat/updated-session
         {description}
       </p>
     </div>
@@ -43,28 +24,6 @@ function PipelineStep({ number, title, description, icon }) {
 
 function TechniqueCard({ number, badge, title, description, detail, bordered = false }) {
   return (
-<<<<<<< HEAD
-    <div className={`relative px-6 py-8 sm:px-8 sm:py-10 ${bordered ? 'border-t md:border-t-0 md:border-l border-border-default' : ''}`}>
-      <span className="pointer-events-none absolute right-6 top-4 sm:right-8 sm:top-6 select-none font-display text-6xl sm:text-8xl font-bold text-purple-200/5">
-        {number}
-      </span>
-
-      <div className="mb-5 inline-block rounded bg-purple-900/30 px-3 py-1 text-xs font-medium text-purple-300">
-        {badge}
-      </div>
-
-      <h3 className="font-display mb-3.5 text-2xl sm:text-3xl leading-tight tracking-tight text-text-primary">
-        {title}
-      </h3>
-
-      <p className="mb-5 max-w-full sm:max-w-[340px] text-sm leading-relaxed text-text-muted">
-        {description}
-      </p>
-
-      <div className="mb-5 h-px w-8 bg-accent opacity-50" />
-
-      <p className="text-xs leading-relaxed text-purple-200/35">{detail}</p>
-=======
     <div className={`relative px-6 py-10 sm:px-8 sm:py-12 transition-all duration-300 hover:bg-brand-surface/20 group ${bordered ? 'border-t md:border-t-0 md:border-l border-brand-pale/10' : ''}`}>
       <span className="pointer-events-none absolute right-6 top-4 sm:right-8 sm:top-6 select-none font-display text-6xl sm:text-8xl font-bold text-brand-pale/5 transition-all duration-300 group-hover:text-brand-accent/5">
         {number}
@@ -85,7 +44,6 @@ function TechniqueCard({ number, badge, title, description, detail, bordered = f
       <div className="mb-5 h-px w-8 bg-brand-accent transition-all duration-300 group-hover:w-16" />
 
       <p className="text-xs leading-relaxed text-brand-pale/40">{detail}</p>
->>>>>>> learngen-1/feat/updated-session
     </div>
   );
 }
@@ -93,16 +51,6 @@ function TechniqueCard({ number, badge, title, description, detail, bordered = f
 function SmallFeatureCard({ title, description, icon, bordered = false }) {
   return (
     <div
-<<<<<<< HEAD
-      className={`border-t md:border-t-0 md:border-l border-transparent px-5 py-6 sm:px-7 sm:py-7 md:px-9 md:py-8 transition-colors hover:bg-purple-950/15 ${bordered ? 'md:border-l-border-default' : ''}`}
-      style={{ background: 'rgba(26,13,46,0.50)' }}
-    >
-      <div className="mb-4 flex h-9 w-9 items-center justify-center rounded-lg bg-purple-800/15">
-        {icon}
-      </div>
-      <h4 className="font-display mb-2 text-sm sm:text-base text-text-primary">{title}</h4>
-      <p className="text-xs leading-relaxed text-text-muted">{description}</p>
-=======
       className={`border-t md:border-t-0 md:border-l border-transparent px-5 py-6 sm:px-7 sm:py-7 md:px-9 md:py-8 transition-colors hover:bg-brand-surface/20 ${bordered ? 'md:border-l-brand-pale/10' : ''}`}
       style={{ background: 'var(--landing-card-bg)' }}
     >
@@ -111,14 +59,11 @@ function SmallFeatureCard({ title, description, icon, bordered = false }) {
       </div>
       <h4 className="font-display mb-2 text-sm sm:text-base text-brand-pale font-medium">{title}</h4>
       <p className="text-xs leading-relaxed text-brand-pale/60">{description}</p>
->>>>>>> learngen-1/feat/updated-session
     </div>
   );
 }
 
 export default function Welcome() {
-<<<<<<< HEAD
-=======
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
   // Intersection Observer for scroll reveal
@@ -142,22 +87,11 @@ export default function Welcome() {
     return () => observer.disconnect();
   }, []);
 
->>>>>>> learngen-1/feat/updated-session
   return (
     <>
       <Head title="LearnGen — AI-Powered Study Sessions" />
 
       {/* ── NAV ── */}
-<<<<<<< HEAD
-      <nav className="fixed inset-x-0 top-0 z-50 flex h-[64px] md:h-[68px] items-center justify-between border-b border-border-default bg-dark/88 px-6 sm:px-8 md:px-12 lg:px-[var(--page-x)] backdrop-blur-xl">
-        <a href={route('home', undefined, false)} className="flex items-center gap-2.5 no-underline">
-          <CubeLogoSmall size={24} />
-          <span className="font-display text-lg md:text-xl font-bold tracking-tight text-text-primary">
-            Learn<span className="text-accent">Gen</span>
-          </span>
-        </a>
-
-=======
       <nav className="fixed inset-x-0 top-0 z-50 flex h-[64px] md:h-[68px] items-center justify-between border-b border-brand-pale/10 bg-brand-deep/80 px-6 sm:px-8 md:px-12 backdrop-blur-xl">
         <a href={route('home', undefined, false)} className="flex items-center gap-2.5 no-underline">
           <CubeLogoSmall size={24} />
@@ -167,18 +101,12 @@ export default function Welcome() {
         </a>
 
         {/* Desktop links */}
->>>>>>> learngen-1/feat/updated-session
         <ul className="hidden md:flex gap-9 list-none">
           {['Techniques', 'About'].map((label) => (
             <li key={label}>
               <a
-<<<<<<< HEAD
-                href={`#${label.toLowerCase().replace(' ', '-')}`}
-                className="text-xs tracking-wide text-text-muted hover:text-text-primary"
-=======
                 href={`#${label.toLowerCase()}`}
                 className="text-xs tracking-wide text-brand-pale/70 hover:text-brand-pale transition-colors font-medium"
->>>>>>> learngen-1/feat/updated-session
               >
                 {label}
               </a>
@@ -186,38 +114,6 @@ export default function Welcome() {
           ))}
         </ul>
 
-<<<<<<< HEAD
-        <div className="hidden md:flex items-center gap-3.5">
-          <a href={route('login', undefined, false)} className="text-xs text-text-muted hover:text-text-primary">
-            Log in
-          </a>
-          <a href={route('register', undefined, false)} className="btn-nav">
-            Get started
-          </a>
-        </div>
-      </nav>
-
-      {/* ── HERO ── */}
-      <section className="relative grid min-h-screen grid-cols-1 md:grid-cols-2 gap-10 md:gap-12 px-6 sm:px-8 md:px-12 lg:px-[var(--page-x)] pt-20 md:items-center">
-        <div className="hero-grid-bg absolute inset-0" />
-
-        {/* Left */}
-        <div className="relative z-10 py-12 md:py-0 md:pl-12 lg:pl-20">
-          <div className="section-label mb-6">Create Your Study Sessions</div>
-
-          <h1 className="font-display mb-6 max-w-xl text-4xl sm:text-5xl md:text-6xl lg:text-7xl font-bold leading-tight tracking-tight text-text-primary">
-            Study with<br />
-            <em className="not-italic text-accent">intention,</em><br />
-            not guesswork
-          </h1>
-
-          <p className="mb-10 max-w-md text-sm sm:text-base leading-relaxed text-text-muted">
-            LearnGen build a structured study session matched to your time and chosen technique.
-          </p>
-
-          <div className="flex flex-wrap items-center gap-4">
-            <a href={route('login', undefined, false)} className="btn-primary">
-=======
         <div className="hidden md:flex items-center gap-4">
           <ThemeToggle />
           <a href={route('login', undefined, false)} className="text-xs text-brand-pale/70 hover:text-brand-pale transition-colors font-medium">
@@ -312,51 +208,20 @@ export default function Welcome() {
 
           <div className="flex flex-wrap items-center gap-4">
             <a href={route('login', undefined, false)} className="rounded-xl bg-brand-accent hover:bg-brand-light text-brand-deeper font-bold text-sm px-6 py-3.5 transition-all shadow-[0_0_20px_rgba(155,111,212,0.4)] hover:-translate-y-0.5 duration-200">
->>>>>>> learngen-1/feat/updated-session
               Generate my session
             </a>  
           </div>
         </div>
 
         {/* Right */}
-<<<<<<< HEAD
-        <div className="flex items-center justify-center py-10 md:py-0">
-          <div className="w-[220px] sm:w-[280px] md:w-[320px] lg:w-[360px]">
-=======
         <div className="flex items-center justify-center py-10 md:py-0 relative z-10 reveal opacity-0 delay-200">
           <div className="w-[220px] sm:w-[280px] md:w-[320px] lg:w-[360px] animate-float">
->>>>>>> learngen-1/feat/updated-session
             <CubeLogo showRings showTagline />
           </div>
         </div>
       </section>
 
       {/* Divider */}
-<<<<<<< HEAD
-      <div className="section-divider"><span>Study Techniques</span></div>
-
-      {/* ── TECHNIQUES ── */}
-      <section id="techniques" className="py-16 md:py-24 px-6 sm:px-8 md:px-12 lg:px-[var(--page-x)]">
-        <p className="section-label">Techniques</p>
-        <h2 className="font-display mb-10 md:mb-12 max-w-md text-3xl sm:text-4xl md:text-5xl lg:text-6xl leading-tight tracking-tight text-text-primary">
-          Two methods,<br />one pipeline
-        </h2>
-
-        <div className="card overflow-hidden rounded-xl border border-border-default bg-dark/40">
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-8 md:gap-0">
-            <TechniqueCard
-              number="01"
-              badge="Time-based"
-              title="Pomodoro Technique"
-              description="Your lecture content is divided into focused work intervals with breaks in between"
-            />
-            <TechniqueCard
-              bordered
-              number="02"
-              badge="Concept-based"
-              title="Leitner System"
-              description="AI extracts the core concepts..."
-=======
       <div className="section-divider my-8"><span>Study Techniques</span></div>
 
       {/* ── TECHNIQUES ── */}
@@ -426,41 +291,12 @@ export default function Welcome() {
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253" />
                 </svg>
               }
->>>>>>> learngen-1/feat/updated-session
             />
           </div>
         </div>
       </section>
 
       {/* ── CTA ── */}
-<<<<<<< HEAD
-      <div className="mx-6 sm:mx-8 md:mx-12 lg:mx-[var(--page-x)] mb-20 md:mb-24 rounded-[var(--radius-lg)] border border-border-default bg-purple-950/10 p-8 sm:p-12 md:p-16 lg:p-20 relative overflow-hidden">
-        <div className="absolute -right-20 -top-20 h-80 w-80 rounded-full bg-gradient-radial from-purple-400/12 to-transparent" />
-        
-        <div className="grid grid-cols-1 gap-8 md:grid-cols-[1fr_auto] md:items-center">
-          <div>
-            <p className="section-label mb-4">Ready to start</p>
-            <h2 className="font-display mb-3 text-3xl sm:text-4xl md:text-5xl leading-tight tracking-tight text-text-primary">
-              Upload your first<br />lecture today
-            </h2>
-            <p className="max-w-xl text-sm sm:text-[15px] leading-relaxed text-text-muted">
-              Drop in any lecture file, tell us your schedule...
-            </p>
-          </div>
-          <a href={route('login', undefined, false)} className="btn-primary w-full md:w-auto text-center px-8 py-4">
-            Generate my session
-          </a>
-        </div>
-      </div>
-
-      {/* ── FOOTER ── */}
-      <footer className="border-t border-border-default px-6 sm:px-8 md:px-12 lg:px-[var(--page-x)] py-8 flex flex-col items-center gap-6 text-center md:flex-row md:justify-between md:text-left">
-        <span className="font-display text-base font-bold text-text-primary">
-          Learn<span className="text-accent">Gen</span>
-        </span>
-        
-        <span className="text-xs text-text-faint">
-=======
       <section className="reveal opacity-0 mx-6 sm:mx-8 md:mx-12 lg:mx-32 my-24 rounded-[var(--radius-lg)] border border-brand-pale/10 bg-brand-surface/10 p-8 sm:p-12 md:p-16 relative overflow-hidden">
         <div
           className="absolute -right-20 -top-20 h-80 w-80 rounded-full animate-float pointer-events-none"
@@ -498,7 +334,6 @@ export default function Welcome() {
         </div>
 
         <span className="text-xs text-brand-pale/30">
->>>>>>> learngen-1/feat/updated-session
           © 2026 · LearnGen
         </span>
       </footer>

@@ -84,6 +84,3 @@ See [START_GUIDE.md](START_GUIDE.md) for:
 - Running tests
 - Production deployment
 
-## License
-
-The LearnGen project is open-sourced software licensed under the MIT license.

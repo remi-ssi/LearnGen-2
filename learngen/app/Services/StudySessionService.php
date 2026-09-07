@@ -5,10 +5,7 @@ use App\Services\DocumentTextExtractor;
 use App\Services\GeminiService;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
-<<<<<<< HEAD
-=======
 use Illuminate\Support\Facades\Log;
->>>>>>> learngen-1/feat/updated-session
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 
@@ -28,14 +25,11 @@ class StudySessionService
 {
     $storedPath = null;
 
-<<<<<<< HEAD
-=======
     \Log::info('Session generation started', [
         'technique' => $validated['technique'] ?? 'unknown',
         'userId'    => $userId,
     ]);
 
->>>>>>> learngen-1/feat/updated-session
     try {
         $storedPath = $this->storeMaterialFile($file, $userId);
         $extractedText = $this->extractor->extract($file);
@@ -55,8 +49,6 @@ class StudySessionService
             $sessionData = json_decode($sessionData, true) ?? [];
         }
 
-<<<<<<< HEAD
-=======
         // Log what Gemini returned so we can diagnose empty phases
         \Log::info('Gemini raw response', [
             'full_text' => $result['text'] ?? '',
@@ -85,7 +77,6 @@ class StudySessionService
             }
         }
 
->>>>>>> learngen-1/feat/updated-session
         return DB::transaction(function () use ($userId, $validated, $storedPath, $extractedText, $sessionData, $result) {
             
             $materialId = DB::table('materials')->insertGetId([
@@ -153,8 +144,6 @@ class StudySessionService
     }
 }   
 
-<<<<<<< HEAD
-=======
     public function generateFromTopic(array $validated, int $userId)
     {
         \Log::info('Session generation from topic started', [
@@ -269,7 +258,6 @@ class StudySessionService
         }
     }
 
->>>>>>> learngen-1/feat/updated-session
     protected function storeMaterialFile(UploadedFile $file, int $userId): string
     {
         $extension = strtolower($file->getClientOriginalExtension());
@@ -293,11 +281,7 @@ class StudySessionService
 
     \Log::info('createLeitnerTasks - Cards found', [
         'count' => count($flashcards),
-<<<<<<< HEAD
-        'sample_keys' => $flashcards[0] ? array_keys($flashcards[0]) : null
-=======
         'sample_keys' => isset($flashcards[0]) ? array_keys($flashcards[0]) : null
->>>>>>> learngen-1/feat/updated-session
     ]);
 
     if (empty($flashcards)) {

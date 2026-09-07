@@ -1,9 +1,7 @@
-<<<<<<< HEAD
 /*@import url('https://fonts.bunny.net/css?family=playfair-display:400,600,700&family=dm-sans:300,400,500&display=swap');*/
 @import url('https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap');
 :root {
   /*brand Colors*/
-=======
 @import url('https://fonts.googleapis.com/css2?family=Poppins:ital,wght@0,300;0,400;0,500;0,600;0,700;0,800&display=swap');
 
 /* ─── CSS Custom Properties ──────────────────────────────────────────────── */
@@ -22,7 +20,6 @@ html.dark {
   --brand-hover:      90 53 133;   /* #5a3585 */
 
   /* Direct values for CSS properties */
->>>>>>> learngen-1/feat/updated-session
   --color-deep:       #0f0820;
   --color-deeper:     #1a0d2e;
   --color-mid:        #432866;
@@ -30,10 +27,7 @@ html.dark {
   --color-light:      #C9A0F0;
   --color-pale:       #E0C8FF;
 
-<<<<<<< HEAD
   /*background colors*/
-=======
->>>>>>> learngen-1/feat/updated-session
   --bg-primary:       #0f0820;
   --bg-secondary:     #1a0d2e;
   --bg-card:          #2a1040;
@@ -41,30 +35,23 @@ html.dark {
   --bg-surface:       #432866;
   --bg-hover:         #5a3585;
 
-<<<<<<< HEAD
   /*text colors*/
   --text-primary:     #E0C8FF;
   --text-secondary:   #1A1428;
-=======
   /* Text */
   --text-primary:     #E0C8FF;
   --text-secondary:   #9B6FD4;
->>>>>>> learngen-1/feat/updated-session
   --text-accent:      #9B6FD4;
   --text-muted:       rgba(224, 200, 255, 0.45);
   --text-faint:       rgba(224, 200, 255, 0.25);
 
-<<<<<<< HEAD
   /*brder colors  */
-=======
   /* Borders */
->>>>>>> learngen-1/feat/updated-session
   --border-default:   rgba(224, 200, 255, 0.12);
   --border-subtle:    rgba(224, 200, 255, 0.08);
   --border-emphasis:  rgba(224, 200, 255, 0.25);
   --border-accent:    rgba(155, 111, 212, 0.30);
 
-<<<<<<< HEAD
   /*  font families*/
   --font-display:     'Playfair Display', serif;
   --font-sans:        'DM Sans', sans-serif;
@@ -79,7 +66,6 @@ html.dark {
 }
 
 /*base*/
-=======
   /* Fonts */
   --font-display:     'Poppins', sans-serif;
   --font-sans:        'Poppins', sans-serif;
@@ -176,20 +162,16 @@ html.light {
 }
 
 /* ─── Reset ──────────────────────────────────────────────────────────────── */
->>>>>>> learngen-1/feat/updated-session
 *, *::before, *::after {
   box-sizing: border-box;
   margin: 0;
   padding: 0;
 }
 
-<<<<<<< HEAD
 html {
   scroll-behavior: smooth;
 }
-=======
 html { scroll-behavior: smooth; }
->>>>>>> learngen-1/feat/updated-session
 
 body {
   font-family: 'Poppins', system-ui, sans-serif;
@@ -197,39 +179,28 @@ body {
   background-color: var(--bg-primary);
   color: var(--text-primary);
   overflow-x: hidden;
-<<<<<<< HEAD
-}
-
-/*scrollbar*/
-=======
-  transition: background-color 0.3s, color 0.3s;
 }
 
 /* ─── Scrollbar ──────────────────────────────────────────────────────────── */
->>>>>>> learngen-1/feat/updated-session
 ::-webkit-scrollbar           { width: 4px; }
 ::-webkit-scrollbar-track     { background: var(--bg-primary); }
 ::-webkit-scrollbar-thumb     { background: var(--bg-surface); border-radius: 2px; }
 
-<<<<<<< HEAD
 /*typograpy*/
 .font-display   { font-family: var(--font-display); }
 .font-sans      { font-family: var(--font-sans); }
 
 /*text colors */
-=======
 /* ─── Typography utilities ───────────────────────────────────────────────── */
 .font-display { font-family: var(--font-display); }
 .font-sans    { font-family: var(--font-sans); }
 
->>>>>>> learngen-1/feat/updated-session
 .text-primary   { color: var(--text-primary); }
 .text-secondary { color: var(--text-secondary); }
 .text-accent    { color: var(--text-accent); }
 .text-muted     { color: var(--text-muted); }
 .text-faint     { color: var(--text-faint); }
 
-<<<<<<< HEAD
 /*text bg*/
 .bg-primary     { background-color: var(--bg-primary); }
 .bg-secondary   { background-color: var(--bg-secondary); }
@@ -244,19 +215,14 @@ body {
 .border-accent    { border-color: var(--border-accent); }
 
 /*gradient text*/
-=======
 /* Gradient text */
->>>>>>> learngen-1/feat/updated-session
 .text-gradient-pale-accent {
   background: linear-gradient(135deg, var(--color-pale), var(--color-accent));
   -webkit-background-clip: text;
   -webkit-text-fill-color: transparent;
   background-clip: text;
 }
-<<<<<<< HEAD
 
-=======
->>>>>>> learngen-1/feat/updated-session
 .text-gradient-accent-mid {
   background: linear-gradient(135deg, var(--color-accent), var(--color-mid));
   -webkit-background-clip: text;
@@ -264,12 +230,10 @@ body {
   background-clip: text;
 }
 
-<<<<<<< HEAD
 /*page layotu*/
 .page-x { padding-left: var(--page-x); padding-right: var(--page-x); }
 
 /*animations*/
-=======
 /* ─── Background utilities ───────────────────────────────────────────────── */
 .bg-primary   { background-color: var(--bg-primary); }
 .bg-secondary { background-color: var(--bg-secondary); }
@@ -287,13 +251,11 @@ body {
 .page-x { padding-left: var(--page-x); padding-right: var(--page-x); }
 
 /* ─── Keyframes ──────────────────────────────────────────────────────────── */
->>>>>>> learngen-1/feat/updated-session
 @keyframes fade-up {
   from { opacity: 0; transform: translateY(24px); }
   to   { opacity: 1; transform: translateY(0); }
 }
 
-<<<<<<< HEAD
 .fade-up   { animation: fade-up .7s ease forwards; opacity: 0; }
 .delay-100 { animation-delay: .10s; }
 .delay-200 { animation-delay: .22s; }
@@ -302,7 +264,6 @@ body {
 .delay-500 { animation-delay: .65s; }
 
 /*section labels*/
-=======
 @keyframes fade-in {
   from { opacity: 0; }
   to   { opacity: 1; }
@@ -399,7 +360,6 @@ body {
 }
 
 /* ─── Section label ──────────────────────────────────────────────────────── */
->>>>>>> learngen-1/feat/updated-session
 .section-label {
   display: flex;
   align-items: center;
@@ -419,7 +379,6 @@ body {
   flex-shrink: 0;
 }
 
-<<<<<<< HEAD
 /*buttons*/
 .btn-primary {
   display: inline-flex;
@@ -428,7 +387,6 @@ body {
   color: #fff;
   border: none;
   padding: 15px 34px;
-=======
 /* ─── Buttons ────────────────────────────────────────────────────────────── */
 .btn-primary {
   display: inline-flex;
@@ -438,27 +396,23 @@ body {
   color: #fff;
   border: none;
   padding: 14px 32px;
->>>>>>> learngen-1/feat/updated-session
   border-radius: var(--radius-sm);
   font-family: var(--font-sans);
   font-size: 14px;
   font-weight: 500;
   cursor: pointer;
   text-decoration: none;
-<<<<<<< HEAD
   transition: background .2s, transform .15s;
 }
 .btn-primary:hover {
   background: var(--bg-hover);
   transform: translateY(-1px);
-=======
   transition: background 0.2s, transform 0.15s, box-shadow 0.2s;
 }
 .btn-primary:hover {
   background: var(--bg-hover);
   transform: translateY(-2px);
   box-shadow: 0 8px 24px var(--glass-hover-shadow);
->>>>>>> learngen-1/feat/updated-session
 }
 
 .btn-ghost {
@@ -466,25 +420,17 @@ body {
   align-items: center;
   gap: 8px;
   background: transparent;
-<<<<<<< HEAD
   color: var(--text-secondary);
-=======
   color: var(--text-muted);
->>>>>>> learngen-1/feat/updated-session
   border: none;
   font-family: var(--font-sans);
   font-size: 14px;
   cursor: pointer;
   text-decoration: none;
-<<<<<<< HEAD
   transition: gap .2s;
 }
 .btn-ghost:hover { gap: 12px; }
-=======
-  transition: gap 0.2s, color 0.2s;
-}
 .btn-ghost:hover { gap: 12px; color: var(--text-primary); }
->>>>>>> learngen-1/feat/updated-session
 
 .btn-nav {
   background: var(--bg-surface);
@@ -496,15 +442,9 @@ body {
   font-size: 13px;
   cursor: pointer;
   text-decoration: none;
-<<<<<<< HEAD
   transition: background .2s;
 }
 .btn-nav:hover { background: var(--bg-hover); }
-
-
-=======
-  transition: background 0.2s, transform 0.15s;
-}
 .btn-nav:hover { background: var(--bg-hover); transform: translateY(-1px); }
 
 .btn-danger {
@@ -564,7 +504,6 @@ body {
 }
 
 /* ─── Badge ──────────────────────────────────────────────────────────────── */
->>>>>>> learngen-1/feat/updated-session
 .badge {
   display: inline-block;
   font-size: 10px;
@@ -574,11 +513,9 @@ body {
   border: 1px solid var(--border-accent);
   padding: 4px 12px;
   border-radius: 20px;
-<<<<<<< HEAD
 }
 
 /*cards*/
-=======
   font-family: var(--font-sans);
 }
 
@@ -610,7 +547,6 @@ body {
 }
 
 /* ─── Cards ──────────────────────────────────────────────────────────────── */
->>>>>>> learngen-1/feat/updated-session
 .card {
   border: 1px solid var(--border-default);
   border-radius: var(--radius-lg);
@@ -619,7 +555,6 @@ body {
 
 .card-body {
   padding: 48px 44px;
-<<<<<<< HEAD
   background: rgba(26, 13, 46, 0.70);
   transition: background .3s;
   position: relative;
@@ -627,15 +562,7 @@ body {
 .card-body:hover { background: rgba(67, 40, 102, 0.20); }
 
 /*divider*/
-=======
-  background: var(--glass-bg);
-  transition: background 0.3s;
-  position: relative;
-}
-.card-body:hover { background: var(--glass-hover-bg); }
-
 /* ─── Section divider ────────────────────────────────────────────────────── */
->>>>>>> learngen-1/feat/updated-session
 .section-divider {
   display: flex;
   align-items: center;
@@ -658,24 +585,14 @@ body {
   white-space: nowrap;
 }
 
-<<<<<<< HEAD
 /*grid bg*/
-=======
 /* ─── Hero grid background ───────────────────────────────────────────────── */
->>>>>>> learngen-1/feat/updated-session
 .hero-grid-bg {
   position: absolute;
   inset: 0;
   background-image:
-<<<<<<< HEAD
     linear-gradient(rgba(224, 200, 255, 0.04) 1px, transparent 1px),
     linear-gradient(90deg, rgba(224, 200, 255, 0.04) 1px, transparent 1px);
-  background-size: 80px 80px;
-  mask-image: radial-gradient(ellipse 80% 80% at 50% 50%, black 30%, transparent 100%);
-  pointer-events: none;
-=======
-    linear-gradient(var(--border-default) 1px, transparent 1px),
-    linear-gradient(90deg, var(--border-default) 1px, transparent 1px);
   background-size: 80px 80px;
   mask-image: radial-gradient(ellipse 80% 80% at 50% 50%, black 30%, transparent 100%);
   pointer-events: none;
@@ -738,5 +655,4 @@ body {
   -webkit-backdrop-filter: blur(16px);
   border-bottom: 1px solid var(--glass-nav-border);
   padding: 16px 32px;
->>>>>>> learngen-1/feat/updated-session
 }

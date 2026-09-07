@@ -30,10 +30,6 @@ class HandleInertiaRequests extends Middleware
      */
     public function share(Request $request): array
     {
-<<<<<<< HEAD
-        return array_merge(parent::share($request), [
-            'authCryptoPublicKey' => app(AuthPayloadCipher::class)->publicKey($request),
-=======
         $user = $request->user();
 
         return array_merge(parent::share($request), [
@@ -46,7 +42,6 @@ class HandleInertiaRequests extends Middleware
                     'email'      => $user->email,
                 ] : null,
             ],
->>>>>>> learngen-1/feat/updated-session
         ]);
     }
 }

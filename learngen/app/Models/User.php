@@ -2,21 +2,15 @@
 
 namespace App\Models;
 
-<<<<<<< HEAD
-=======
 use App\Mail\OtpMail;
 use App\Services\OtpService;
->>>>>>> learngen-1/feat/updated-session
 use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Database\Factories\UserFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 use Illuminate\Support\Carbon;
-<<<<<<< HEAD
-=======
 use Illuminate\Support\Facades\Mail;
->>>>>>> learngen-1/feat/updated-session
 use Illuminate\Support\Facades\Schema;
 
 class User extends Authenticatable implements MustVerifyEmail
@@ -88,8 +82,6 @@ class User extends Authenticatable implements MustVerifyEmail
         return $this->locked_until !== null && Carbon::parse($this->locked_until)->isFuture();
     }
 
-<<<<<<< HEAD
-=======
     public function sendEmailVerificationNotification(): void
     {
         $otp = app(OtpService::class)->issue($this, OtpService::PURPOSE_EMAIL_VERIFICATION);
@@ -101,7 +93,6 @@ class User extends Authenticatable implements MustVerifyEmail
         ));
     }
 
->>>>>>> learngen-1/feat/updated-session
     public function recordFailedLoginAttempt(int $maxAttempts = 3, int $lockoutMinutes = 60): void
     {
         $attempts = (int) $this->failed_login_attempts + 1;

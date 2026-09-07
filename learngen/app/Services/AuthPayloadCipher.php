@@ -10,7 +10,6 @@ class AuthPayloadCipher
     private const PRIVATE_KEY_SESSION_KEY = 'auth_payload.private_key';
     private const PUBLIC_KEY_SESSION_KEY = 'auth_payload.public_key';
 
-<<<<<<< HEAD
     private const DEFAULT_PUBLIC_KEY = <<<'PEM'
 -----BEGIN PUBLIC KEY-----
 MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEA5CrUkq7ZKz3SFlcXCYfg
@@ -54,8 +53,6 @@ ihHniKsLKy/U3ZWbm1jrSbpEWRFhCKPu/ZhXlzb2O64/K9IhgiXJwYrhnOwRzRgg
 -----END PRIVATE KEY-----
 PEM;
 
-=======
->>>>>>> learngen-1/feat/updated-session
     public function publicKey(Request $request): string
     {
         $this->ensureKeyPair($request); //ensure keys exists
@@ -158,13 +155,8 @@ PEM;
     public function generateKeyPair(): array
     {
         return [
-<<<<<<< HEAD
-            'private' => self::DEFAULT_PRIVATE_KEY,
-            'public' => self::DEFAULT_PUBLIC_KEY,
-=======
             'private' => (string) config('services.auth_payload.private_key'),
             'public' => (string) config('services.auth_payload.public_key'),
->>>>>>> learngen-1/feat/updated-session
         ];
     }
 

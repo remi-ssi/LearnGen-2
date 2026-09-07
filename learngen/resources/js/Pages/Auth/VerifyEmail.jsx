@@ -1,21 +1,5 @@
 import { Head, useForm } from '@inertiajs/react';
 import AuthLayout from '@/Layouts/AuthLayout';
-<<<<<<< HEAD
-import { useState } from 'react';
-
-export default function VerifyEmail({ status }) {
-	const { post, processing, setData } = useForm({ otp: '' });
-	const [localOtp, setLocalOtp] = useState('');
-
-	const submit = (e) => {
-		e.preventDefault();
-		post(route('verification.verify-otp'));
-	};
-
-	const syncOtp = (value) => {
-		setLocalOtp(value);
-		setData('otp', value);
-=======
 
 const normalizeOtp = (value) => value.replace(/\D/g, '').slice(0, 6);
 
@@ -41,7 +25,6 @@ export default function VerifyEmail({ status }) {
 	const handleOtpPaste = (e) => {
 		e.preventDefault();
 		handleOtpChange(e.clipboardData.getData('text'));
->>>>>>> learngen-1/feat/updated-session
 	};
 
 	return (
@@ -64,21 +47,6 @@ export default function VerifyEmail({ status }) {
 					<form onSubmit={submit} className="flex flex-col gap-4">
 						<input
 							inputMode="numeric"
-<<<<<<< HEAD
-							pattern="[0-9]*"
-							maxLength={6}
-							type="text"
-							name="otp"
-							value={localOtp}
-							onChange={(e) => syncOtp(e.target.value.replace(/\D/g, '').slice(0, 6))}
-							placeholder="000000"
-							className="w-full rounded-xl border border-border-default bg-white/5 px-4 py-[14px] text-center text-sm text-text-primary outline-none focus:border-accent"
-						/>
-
-						<button
-							type="submit"
-							disabled={processing}
-=======
 							autoComplete="one-time-code"
 							type="text"
 							name="otp"
@@ -98,7 +66,6 @@ export default function VerifyEmail({ status }) {
 						<button
 							type="submit"
 							disabled={processing || data.otp.length !== 6}
->>>>>>> learngen-1/feat/updated-session
 							className="w-full rounded-xl bg-accent py-[14px] text-sm font-medium text-white transition-colors hover:bg-purple-500 disabled:cursor-not-allowed disabled:opacity-60"
 						>
 							{processing ? 'Verifying...' : 'Verify code'}
@@ -118,7 +85,3 @@ export default function VerifyEmail({ status }) {
 		</AuthLayout>
 	);
 }
-<<<<<<< HEAD
-
-=======
->>>>>>> learngen-1/feat/updated-session

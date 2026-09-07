@@ -2,31 +2,6 @@
 
 namespace App\Http\Controllers;
 
-<<<<<<< HEAD
-use App\Services\StudySessionService;
-use Carbon\Carbon;
-use Illuminate\Http\Request;
-use Illuminate\Support\Facades\DB;
-use Inertia\Inertia;
-use Illuminate\Validation\ValidationException;
-
-class SessionController extends Controller
-{
-    public function __construct(
-        protected StudySessionService $studySessionService   // Constructor Property Promotion
-    ) {}
-
-    public function generate(Request $request)
-    {
-        try {
-            $validated = $request->validate([
-                'title'         => 'required|string|max:255',
-                'availableTime' => 'required|integer|min:10',
-                'difficulty'    => 'required|in:easy,medium,hard',
-                'technique'     => 'required|in:pomodoro,leitner',
-                'cardCount'     => 'required_if:technique,leitner|integer|min:1|max:70',
-                'file'          => 'required|file|max:10240|mimes:pdf,docx,txt',
-=======
 use App\Jobs\GenerateStudySession;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
@@ -53,7 +28,6 @@ class SessionController extends Controller
                 'file'              => 'required_if:input_mode,file|nullable|file|max:10240|mimes:pdf,docx,txt',
                 'topic'             => 'required_if:input_mode,topic|nullable|string|max:255',
                 'topic_description' => 'required_if:input_mode,topic|nullable|string|max:3000',
->>>>>>> learngen-1/feat/updated-session
             ]);
 
             $user = $request->user();
@@ -62,29 +36,6 @@ class SessionController extends Controller
                 return response()->json(['message' => 'Unauthenticated.'], 401);
             }
 
-<<<<<<< HEAD
-            $result = $this->studySessionService->generate(
-                $validated,
-                $request->file('file'),
-                (int) $user->getAuthIdentifier()
-            );
-
-            return response()->json([
-                'message' => 'Study session generated successfully.',
-                'data'    => [
-                    'materialId' => $result['material_id'],
-                    'sessionId' => $result['session_id'],
-                    'technique' => $validated['technique'],
-                    'session' => $result['session'],
-                    'extractedText' => $result['extractedText'],
-                    'prompt' => $result['prompt'] ?? null,
-                    'redirectUrl' => route(
-                        $validated['technique'] === 'pomodoro' ? 'sessions.pomodoro.show' : 'sessions.leitner.show',
-                        ['session' => $result['session_id']]
-                    ),
-                ],
-            ]);
-=======
             // Daily limit check
             $today = now()->startOfDay();
             $count = DB::table('session_generation_jobs')
@@ -138,7 +89,6 @@ class SessionController extends Controller
                     'job_id' => $jobId,
                 ],
             ], 202);
->>>>>>> learngen-1/feat/updated-session
 
         } catch (ValidationException $e) {
             return response()->json([
@@ -146,28 +96,17 @@ class SessionController extends Controller
                 'errors'  => $e->errors(),
             ], 422);
         } catch (\Throwable $e) {
-<<<<<<< HEAD
-            return response()->json([
-                'message' => 'Failed to generate study session.',
-=======
             if ($filePath) {
                 Storage::disk('local')->delete($filePath);
             }
 
             return response()->json([
                 'message' => 'Failed to queue study session generation.',
->>>>>>> learngen-1/feat/updated-session
                 'error'   => $e->getMessage(),
             ], 500);
         }
     }
 
-<<<<<<< HEAD
-    public function library(Request $request)
-    {
-        return Inertia::render('Library', [
-            'sessions' => $this->sessionsForUser((int) $request->user()->getAuthIdentifier()),
-=======
     public function generationStatus(Request $request, string $jobId)
     {
         try {
@@ -343,18 +282,13 @@ class SessionController extends Controller
     {
         return Inertia::render('Library', [
             'sessions' => $this->sessionsForUser((int) $request->user()->getAuthIdentifier(), finishedOnly: true),
->>>>>>> learngen-1/feat/updated-session
         ]);
     }
 
     public function history(Request $request)
     {
         return Inertia::render('Library', [
-<<<<<<< HEAD
-            'sessions' => $this->sessionsForUser((int) $request->user()->getAuthIdentifier()),
-=======
             'sessions' => $this->sessionsForUser((int) $request->user()->getAuthIdentifier(), finishedOnly: true),
->>>>>>> learngen-1/feat/updated-session
             'title' => 'Session History',
             'description' => 'Review every study session you have generated.',
         ]);
@@ -365,11 +299,6 @@ class SessionController extends Controller
         $record = $this->sessionRecord($request, $session, 'pomodoro');
         abort_if(!$record, 404);
 
-<<<<<<< HEAD
-        return Inertia::render('PomodoroSession', [
-            'sessionPlan' => $this->decodeSessionData($record->session_data),
-            'sessionRecord' => $this->formatSessionCard($record),
-=======
         if ($record->status === 'pending') {
             DB::table('study_sessions')
                 ->where('session_id', $session)
@@ -381,7 +310,6 @@ class SessionController extends Controller
             'sessionPlan' => $this->decodeSessionData($record->session_data),
             'sessionRecord' => $this->formatSessionCard($record),
             'from' => $request->query('from', 'sessions'),
->>>>>>> learngen-1/feat/updated-session
         ]);
     }
 
@@ -390,8 +318,6 @@ class SessionController extends Controller
         $record = $this->sessionRecord($request, $session, 'leitner');
         abort_if(!$record, 404);
 
-<<<<<<< HEAD
-=======
         if ($record->status === 'pending') {
             DB::table('study_sessions')
                 ->where('session_id', $session)
@@ -399,20 +325,11 @@ class SessionController extends Controller
             $record->status = 'in_progress';
         }
 
->>>>>>> learngen-1/feat/updated-session
         $sessionData = $this->decodeSessionData($record->session_data);
 
         return Inertia::render('LeitnerSession', [
             'sessionPlan' => $sessionData,           // Pass full decoded data
             'sessionRecord' => $this->formatSessionCard($record),
-<<<<<<< HEAD
-        ]);
-    }
-
-    protected function sessionsForUser(int $userId): array
-    {
-        return DB::table('study_sessions')
-=======
             'from' => $request->query('from', 'sessions'),
         ]);
     }
@@ -420,7 +337,6 @@ class SessionController extends Controller
     protected function sessionsForUser(int $userId, bool $finishedOnly = false, bool $activeOnly = false): array
     {
         $query = DB::table('study_sessions')
->>>>>>> learngen-1/feat/updated-session
             ->join('materials', 'materials.material_id', '=', 'study_sessions.material_id')
             ->leftJoin('pomodoro', 'pomodoro.session_id', '=', 'study_sessions.session_id')
             ->leftJoin('leitner', 'leitner.session_id', '=', 'study_sessions.session_id')
@@ -436,10 +352,6 @@ class SessionController extends Controller
                 'pomodoro.duration as pomodoro_duration',
                 'pomodoro.session_data as pomodoro_session_data',
                 'leitner.session_data as leitner_session_data',
-<<<<<<< HEAD
-            ])
-            ->get()
-=======
             ]);
 
         if ($finishedOnly) {
@@ -449,7 +361,6 @@ class SessionController extends Controller
         }
 
         return $query->get()
->>>>>>> learngen-1/feat/updated-session
             ->map(fn ($session) => $this->formatSessionCard($session))
             ->all();
     }
@@ -504,8 +415,6 @@ class SessionController extends Controller
         $duration = (int) ($session->pomodoro_duration ?? $data['totalDuration'] ?? 0);
         $status = $this->formatStatus((string) $session->status);
 
-<<<<<<< HEAD
-=======
         $progress = $status === 'Completed' ? 100 : 0;
         $progressText = null;
 
@@ -559,19 +468,14 @@ class SessionController extends Controller
             }
         }
 
->>>>>>> learngen-1/feat/updated-session
         return [
             'id' => (int) $session->session_id,
             'title' => (string) ($data['title'] ?? $session->title ?? 'Untitled Session'),
             'technique' => $type === 'pomodoro' ? 'Pomodoro Technique' : 'Leitner System',
             'type' => $type,
             'date' => Carbon::parse($session->created_at)->format('F j, Y'),
-<<<<<<< HEAD
-            'progress' => $status === 'Completed' ? 100 : 0,
-=======
             'progress' => $progress,
             'progressText' => $progressText,
->>>>>>> learngen-1/feat/updated-session
             'duration' => $duration > 0 ? "{$duration} mins" : 'Not timed yet',
             'status' => $status,
             'href' => route($type === 'pomodoro' ? 'sessions.pomodoro.show' : 'sessions.leitner.show', ['session' => $session->session_id]),
@@ -591,11 +495,6 @@ class SessionController extends Controller
     {
         try {
             $userId = (int) $request->user()->getAuthIdentifier();
-<<<<<<< HEAD
-            
-=======
-
->>>>>>> learngen-1/feat/updated-session
             $updated = DB::table('study_sessions')
                 ->where('session_id', $session)
                 ->where('user_id', $userId)
@@ -608,8 +507,6 @@ class SessionController extends Controller
                 return response()->json(['message' => 'Session not found'], 404);
             }
 
-<<<<<<< HEAD
-=======
             // Persist final card state if provided (Leitner sessions)
             $cards = $request->input('cards');
             $reviewTurn = $request->input('reviewTurn');
@@ -640,7 +537,6 @@ class SessionController extends Controller
                 }
             }
 
->>>>>>> learngen-1/feat/updated-session
             return response()->json(['message' => 'Session completed successfully']);
         } catch (\Throwable $e) {
             return response()->json([
@@ -649,8 +545,6 @@ class SessionController extends Controller
             ], 500);
         }
     }
-<<<<<<< HEAD
-=======
 
     public function saveProgress(Request $request, int $session)
     {
@@ -798,5 +692,4 @@ class SessionController extends Controller
             ], 500);
         }
     }
->>>>>>> learngen-1/feat/updated-session
 }
