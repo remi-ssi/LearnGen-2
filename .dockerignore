@@ -1,0 +1,11 @@
+.git
+.gitignore
+learngen/node_modules
+learngen/vendor
+learngen/.env
+learngen/.env.*
+!learngen/.env.example
+learngen/public/build
+learngen/public/hot
+learngen/storage/*.key
+learngen/storage/logs/*
