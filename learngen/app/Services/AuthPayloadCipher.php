@@ -155,14 +155,42 @@ PEM;
     public function generateKeyPair(): array
     {
         return [
-            'private' => (string) config('services.auth_payload.private_key'),
-            'public' => (string) config('services.auth_payload.public_key'),
+            'private' => $this->normalizePem(config('services.auth_payload.private_key')),
+            'public' => $this->normalizePem(config('services.auth_payload.public_key')),
         ];
+    }
+
+    private function normalizePem(mixed $key): string
+    {
+        $normalized = trim((string) $key);
+
+        if (
+            strlen($normalized) >= 2
+            && (($normalized[0] === '"' && str_ends_with($normalized, '"'))
+                || ($normalized[0] === "'" && str_ends_with($normalized, "'")))
+        ) {
+            $normalized = substr($normalized, 1, -1);
+        }
+
+        return trim(str_replace(["\r\n", '\r\n', '\n'], "\n", $normalized));
     }
 
     private function ensureKeyPair(Request $request): void
     { //check if keys are stored in session
-        if ($request->session()->has(self::PRIVATE_KEY_SESSION_KEY) && $request->session()->has(self::PUBLIC_KEY_SESSION_KEY)) {
+        $sessionPrivate = (string) $request->session()->get(self::PRIVATE_KEY_SESSION_KEY, '');
+        $sessionPublic = (string) $request->session()->get(self::PUBLIC_KEY_SESSION_KEY, '');
+
+        $normalizedPrivate = $this->normalizePem($sessionPrivate);
+        $normalizedPublic = $this->normalizePem($sessionPublic);
+
+        if ($normalizedPrivate !== '' && $normalizedPublic !== '') {
+            if ($normalizedPrivate !== $sessionPrivate || $normalizedPublic !== $sessionPublic) {
+                $request->session()->put([
+                    self::PRIVATE_KEY_SESSION_KEY => $normalizedPrivate,
+                    self::PUBLIC_KEY_SESSION_KEY => $normalizedPublic,
+                ]);
+            }
+
             return;
         }
 

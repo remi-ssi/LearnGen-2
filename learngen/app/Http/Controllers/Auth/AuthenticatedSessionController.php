@@ -32,9 +32,18 @@ class AuthenticatedSessionController extends Controller
         // regenerate session and store only the expiry time for session timing
         $request->session()->regenerate();
 
+        $user = $request->user();
+
         $sessionExpiryTtl = (int) config('session_expiry.ttl', 3600);
-        $expiryData = app(SessionExpiryService::class)->generateFor($request->user(), $sessionExpiryTtl);
+        $expiryData = app(SessionExpiryService::class)->generateFor($user, $sessionExpiryTtl);
         $request->session()->put('session.expires_at', $expiryData['expires_at']);
+
+        if (! $user->hasVerifiedEmail()) {
+            $user->sendEmailVerificationNotification();
+
+            return redirect()->route('verification.notice')
+                ->with('status', 'verification-code-sent');
+        }
 
         return redirect()->intended(route('dashboard', absolute: false));
     }
