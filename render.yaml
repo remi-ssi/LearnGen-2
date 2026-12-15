@@ -1,0 +1,25 @@
+databases:
+  - name: learngen-db
+    databaseName: learngen
+    user: learngen
+    plan: free
+
+services:
+  - type: web
+    name: learngen
+    runtime: docker
+    dockerfilePath: ./Dockerfile
+    plan: free
+    envVars:
+      - key: APP_ENV
+        value: production
+      - key: APP_DEBUG
+        value: "false"
+      - key: APP_KEY
+        sync: false
+      - key: DB_CONNECTION
+        value: pgsql
+      - key: DATABASE_URL
+        fromDatabase:
+          name: learngen-db
+          property: connectionString
