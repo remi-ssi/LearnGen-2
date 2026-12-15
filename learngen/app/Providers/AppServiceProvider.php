@@ -2,11 +2,13 @@
 
 namespace App\Providers;
 
+use App\Mail\Transport\BrevoApiTransport;
 use App\Services\EmailVerificationTokenService;
 use Illuminate\Auth\Notifications\VerifyEmail;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
 use Illuminate\Notifications\Messages\MailMessage;
+use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\URL;
 use Illuminate\Support\Facades\Vite;
@@ -29,12 +31,22 @@ class AppServiceProvider extends ServiceProvider
     {
         $this->RateLimiting();
         $this->configureVerifyEmailNotification();
+        $this->registerBrevoMailTransport();
 
         if (! app()->environment('local')) {
             URL::forceScheme('https');
         }
 
         Vite::prefetch(concurrency: 3);
+    }
+
+    protected function registerBrevoMailTransport(): void
+    {
+        Mail::extend('brevo', function (array $config = []): BrevoApiTransport {
+            return new BrevoApiTransport(
+                apiKey: (string) ($config['key'] ?? config('services.brevo.key', '')),
+            );
+        });
     }
 
     protected function configureVerifyEmailNotification(): void
