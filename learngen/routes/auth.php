@@ -20,13 +20,13 @@ Route::middleware('guest')->group(function () {
         ->name('register');
 
     Route::post('register', [RegisteredUserController::class, 'store'])
-        ->middleware('decrypt.auth.payload');
+        ->middleware(['decrypt.auth.payload', 'throttle:register']);
 
     Route::get('login', [AuthenticatedSessionController::class, 'create'])
         ->name('login');
 
     Route::post('login', [AuthenticatedSessionController::class, 'store'])
-        ->middleware('decrypt.auth.payload');
+        ->middleware(['decrypt.auth.payload', 'throttle:login']);
 
     Route::get('auth/google/redirect', [GoogleAuthController::class, 'redirect'])
         ->name('auth.google.redirect');
@@ -38,6 +38,7 @@ Route::middleware('guest')->group(function () {
         ->name('password.request');
 
     Route::post('forgot-password', [PasswordResetLinkController::class, 'store'])
+        ->middleware('throttle:password-reset')
         ->name('password.email');
 
     // OTP reset (instead of reset link)
@@ -45,6 +46,7 @@ Route::middleware('guest')->group(function () {
         ->name('password.reset.otp');
 
     Route::post('reset-password/otp', [\App\Http\Controllers\Auth\PasswordResetOtpController::class, 'store'])
+        ->middleware('throttle:password-reset')
         ->name('password.otp.store');
 });
 
