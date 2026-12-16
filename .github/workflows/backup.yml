@@ -62,6 +62,7 @@ jobs:
 
     steps:
       - name: Check that the required secrets are set
+        working-directory: .   # runs before checkout, when learngen/ does not exist yet
         run: |
           missing=0
           for name in DB_URL BACKUP_ENCRYPTION_KEY BACKUP_S3_KEY BACKUP_S3_SECRET; do
