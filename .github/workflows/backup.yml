@@ -65,12 +65,18 @@ jobs:
         working-directory: .   # runs before checkout, when learngen/ does not exist yet
         run: |
           missing=0
-          for name in DB_URL BACKUP_ENCRYPTION_KEY BACKUP_S3_KEY BACKUP_S3_SECRET; do
-            if [ -z "${!name}" ]; then
-              echo "::error::The secret for $name is missing. Add it under Settings > Secrets and variables > Actions."
+          # Each pair is "environment variable:repository secret name".
+          for pair in DB_URL:DATABASE_URL BACKUP_ENCRYPTION_KEY:BACKUP_ENCRYPTION_KEY BACKUP_S3_KEY:BACKUP_S3_KEY BACKUP_S3_SECRET:BACKUP_S3_SECRET; do
+            var="${pair%%:*}"
+            secret="${pair##*:}"
+            if [ -z "${!var}" ]; then
+              echo "::error::The $secret repository secret is missing. Add it under Settings > Secrets and variables > Actions."
               missing=1
             fi
           done
+          if [ -n "$DB_URL" ] && ! printf '%s' "$DB_URL" | grep -q '\.render\.com'; then
+            echo "::warning::DATABASE_URL may be Render's Internal Database URL, which GitHub cannot reach. Render's External Database URL has a host ending in .render.com."
+          fi
           exit $missing
 
       - uses: actions/checkout@v4
