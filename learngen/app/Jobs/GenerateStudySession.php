@@ -2,8 +2,10 @@
 
 namespace App\Jobs;
 
+use App\Services\Security\FieldCipher;
 use App\Services\StudySessionService;
 use Illuminate\Bus\Queueable;
+use Illuminate\Contracts\Queue\ShouldBeEncrypted;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Bus\Dispatchable;
 use Illuminate\Http\UploadedFile;
@@ -13,7 +15,9 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
 
-class GenerateStudySession implements ShouldQueue
+// ShouldBeEncrypted: the queued payload holds the student's topic description, and failed
+// jobs are kept in failed_jobs (which is backed up), so the payload is encrypted too.
+class GenerateStudySession implements ShouldBeEncrypted, ShouldQueue
 {
     use Dispatchable, InteractsWithQueue, Queueable, SerializesModels;
 
@@ -35,7 +39,7 @@ class GenerateStudySession implements ShouldQueue
         $this->inputMode = $inputMode;
     }
 
-    public function handle(StudySessionService $studySessionService): void
+    public function handle(StudySessionService $studySessionService, FieldCipher $cipher): void
     {
         // Mark as processing
         $this->updateStatus('processing');
@@ -66,7 +70,7 @@ class GenerateStudySession implements ShouldQueue
                 ->where('id', $this->jobId)
                 ->update([
                     'status'      => 'completed',
-                    'result_data' => json_encode($dbResult),
+                    'result_data' => $cipher->encryptJson($dbResult),
                     'updated_at'  => now(),
                 ]);
         } catch (\Throwable $e) {

@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Jobs\GenerateStudySession;
+use App\Services\Security\FieldCipher;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -13,6 +14,9 @@ use Inertia\Inertia;
 
 class SessionController extends Controller
 {
+    // Layer 1: session content and generation inputs are stored encrypted (Chapter 4.2).
+    public function __construct(private readonly FieldCipher $cipher) {}
+
     public function generate(Request $request)
     {
         $filePath = null;
@@ -73,9 +77,9 @@ class SessionController extends Controller
                     'id'                => $jobId,
                     'user_id'           => $userId,
                     'status'            => 'pending',
-                    'validated_data'    => json_encode($validated),
+                    'validated_data'    => $this->cipher->encryptJson($validated),
                     'topic'             => $validated['topic'] ?? null,
-                    'topic_description' => $validated['topic_description'] ?? null,
+                    'topic_description' => $this->cipher->encrypt($validated['topic_description'] ?? null),
                     'file_path'         => $filePath,
                     'created_at'        => now(),
                 ]);
@@ -144,7 +148,7 @@ class SessionController extends Controller
             ];
 
             if ($job->status === 'completed' && $job->result_data) {
-                $resultData = json_decode($job->result_data, true);
+                $resultData = json_decode((string) $this->cipher->decrypt($job->result_data), true);
                 $response['result'] = $resultData;
             }
 
@@ -403,9 +407,7 @@ class SessionController extends Controller
 
     protected function decodeSessionData(?string $sessionData): array
     {
-        $decoded = json_decode((string) $sessionData, true);
-
-        return is_array($decoded) ? $decoded : [];
+        return $this->cipher->decryptJson($sessionData);
     }
 
     protected function formatSessionCard(object $session): array
@@ -516,13 +518,13 @@ class SessionController extends Controller
                     ->where('session_id', $session)
                     ->value('session_data');
 
-                $decoded = is_string($existingData) ? (json_decode($existingData, true) ?? []) : [];
+                $decoded = $this->decodeSessionData(is_string($existingData) ? $existingData : null);
                 $decoded['cards'] = $cards;
                 $decoded['reviewTurn'] = $reviewTurn ?? ($decoded['reviewTurn'] ?? 0);
 
                 DB::table('leitner')
                     ->where('session_id', $session)
-                    ->update(['session_data' => json_encode($decoded)]);
+                    ->update(['session_data' => $this->cipher->encryptJson($decoded)]);
 
                 foreach ($cards as $card) {
                     if (isset($card['id'], $card['box'])) {
@@ -574,13 +576,13 @@ class SessionController extends Controller
                 ->where('session_id', $session)
                 ->value('session_data');
 
-            $decoded = is_string($existingData) ? (json_decode($existingData, true) ?? []) : [];
+            $decoded = $this->decodeSessionData(is_string($existingData) ? $existingData : null);
             $decoded['cards'] = $cards;
             $decoded['reviewTurn'] = $reviewTurn;
 
             DB::table('leitner')
                 ->where('session_id', $session)
-                ->update(['session_data' => json_encode($decoded)]);
+                ->update(['session_data' => $this->cipher->encryptJson($decoded)]);
 
             foreach ($cards as $card) {
                 if (isset($card['id'], $card['box'])) {
@@ -626,7 +628,7 @@ class SessionController extends Controller
                 ->where('session_id', $session)
                 ->value('session_data');
 
-            $decoded = is_string($existingData) ? (json_decode($existingData, true) ?? []) : [];
+            $decoded = $this->decodeSessionData(is_string($existingData) ? $existingData : null);
             $decoded['currentPhaseIndex'] = $currentPhaseIndex;
             if ($secondsLeft !== null) {
                 $decoded['secondsLeft'] = $secondsLeft;
@@ -634,7 +636,7 @@ class SessionController extends Controller
 
             DB::table('pomodoro')
                 ->where('session_id', $session)
-                ->update(['session_data' => json_encode($decoded)]);
+                ->update(['session_data' => $this->cipher->encryptJson($decoded)]);
 
             return response()->json(['message' => 'Progress saved']);
         } catch (\Throwable $e) {

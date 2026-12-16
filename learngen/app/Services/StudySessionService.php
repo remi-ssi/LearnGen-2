@@ -3,6 +3,7 @@ namespace App\Services;
 
 use App\Services\DocumentTextExtractor;
 use App\Services\GeminiService;
+use App\Services\Security\FieldCipher;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -14,11 +15,13 @@ class StudySessionService
 {
     protected DocumentTextExtractor $extractor;
     protected GeminiService $geminiService;
+    protected FieldCipher $cipher;
 
-    public function __construct(DocumentTextExtractor $extractor, GeminiService $geminiService)
+    public function __construct(DocumentTextExtractor $extractor, GeminiService $geminiService, FieldCipher $cipher)
     {
         $this->extractor = $extractor;
         $this->geminiService = $geminiService;
+        $this->cipher = $cipher; // Layer 1: notes and session content are stored encrypted (Chapter 4.2)
     }
 
     public function generate(array $validated, UploadedFile $file, int $userId)
@@ -89,7 +92,7 @@ class StudySessionService
 
             DB::table('extracted_contents')->insert([
                 'material_id'    => $materialId,
-                'extracted_text' => $extractedText,
+                'extracted_text' => $this->cipher->encrypt($extractedText),
                 'created_at'     => now(),
             ]);
 
@@ -108,13 +111,13 @@ class StudySessionService
                     'break_interval' => $this->resolvePomodoroBreakInterval($sessionData),
                     'cycles'         => $this->resolvePomodoroCycles($sessionData),
                     'duration'       => $this->resolvePomodoroDuration($sessionData),
-                    'session_data'   => json_encode($sessionData),
+                    'session_data'   => $this->cipher->encryptJson($sessionData),
                 ]);
             } else {
                 DB::table('leitner')->insert([            // singular
                     'session_id'   => $studySessionId,
                     'deck_name'    => $sessionData['title'] ?? $validated['title'] ?? 'Untitled Deck',
-                    'session_data' => json_encode($sessionData),
+                    'session_data' => $this->cipher->encryptJson($sessionData),
                 ]);
 
                 $this->createLeitnerTasks($studySessionId, $materialId, $sessionData);
@@ -207,7 +210,7 @@ class StudySessionService
 
                 DB::table('extracted_contents')->insert([
                     'material_id'    => $materialId,
-                    'extracted_text' => "Topic: " . ($validated['topic'] ?? '') . "\nDescription: " . ($validated['topic_description'] ?? ''),
+                    'extracted_text' => $this->cipher->encrypt("Topic: " . ($validated['topic'] ?? '') . "\nDescription: " . ($validated['topic_description'] ?? '')),
                     'created_at'     => now(),
                 ]);
 
@@ -226,13 +229,13 @@ class StudySessionService
                         'break_interval' => $this->resolvePomodoroBreakInterval($sessionData),
                         'cycles'         => $this->resolvePomodoroCycles($sessionData),
                         'duration'       => $this->resolvePomodoroDuration($sessionData),
-                        'session_data'   => json_encode($sessionData),
+                        'session_data'   => $this->cipher->encryptJson($sessionData),
                     ]);
                 } else {
                     DB::table('leitner')->insert([
                         'session_id'   => $studySessionId,
                         'deck_name'    => $sessionData['title'] ?? $validated['title'] ?? 'Untitled Deck',
-                        'session_data' => json_encode($sessionData),
+                        'session_data' => $this->cipher->encryptJson($sessionData),
                     ]);
 
                     $this->createLeitnerTasks($studySessionId, $materialId, $sessionData);
@@ -300,8 +303,8 @@ class StudySessionService
 
         $cardId = DB::table('flashcards')->insertGetId([
             'material_id' => $materialId,
-            'front'       => $front,
-            'back'        => $back,
+            'front'       => $this->cipher->encrypt($front),
+            'back'        => $this->cipher->encrypt($back),
             'created_at'  => now(),
         ], 'card_id');
 

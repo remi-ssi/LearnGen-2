@@ -4,6 +4,7 @@ namespace App\Providers;
 
 use App\Mail\Transport\BrevoApiTransport;
 use App\Services\Backup\BackupCipher;
+use App\Services\Security\FieldCipher;
 use App\Services\EmailVerificationTokenService;
 use Illuminate\Auth\Notifications\VerifyEmail;
 use Illuminate\Cache\RateLimiting\Limit;
@@ -24,6 +25,7 @@ class AppServiceProvider extends ServiceProvider
     {
         // Backup keys are read from config each time, so a rotated key is picked up immediately.
         $this->app->bind(BackupCipher::class, fn (): BackupCipher => BackupCipher::fromConfig());
+        $this->app->bind(FieldCipher::class, fn (): FieldCipher => FieldCipher::fromConfig());
     }
 
     /**
