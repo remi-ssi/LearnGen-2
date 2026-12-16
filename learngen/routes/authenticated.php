@@ -29,6 +29,7 @@ Route::middleware(['auth', 'verified', 'check.session.expiry'])->group(function 
         ->name('sessions.leitner.show');
 
     Route::post('/session/generate', [SessionController::class, 'generate'])
+        ->middleware('throttle:generation')
         ->name('session.generate');
 
     Route::get('/session/generation/{jobId}/status', [SessionController::class, 'generationStatus'])
@@ -50,6 +51,7 @@ Route::middleware(['auth', 'verified', 'check.session.expiry'])->group(function 
         ->name('session.pomodoro.saveProgress');
 
     Route::post('/prompt/generate', [PromptController::class, 'generate'])
+        ->middleware('throttle:generation')
         ->name('prompt.generate');
 
     Route::get('/settings', function () {

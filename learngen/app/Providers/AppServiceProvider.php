@@ -81,19 +81,43 @@ class AppServiceProvider extends ServiceProvider
         });
 
         RateLimiter::for('login', function(Request $request){
-            $email = $request->input('email') ?: 'unknown';
-            return [
-                Limit::perMinute(10)->by($request->ip()),
-                Limit::perMinute(5)->by('login-email:' . strtolower((string) $email)),
-            ];
+            $limits = [Limit::perMinute(10)->by('login-ip:' . $request->ip())];
+
+            // Only add the per-email limit when an email is present. Without this
+            // check, every request without an email would share one "unknown" bucket.
+            $email = strtolower(trim((string) $request->input('email')));
+            if ($email !== '') {
+                $limits[] = Limit::perMinute(5)->by('login-email:' . $email);
+            }
+
+            return $limits;
         });
 
         RateLimiter::for('register', function(Request $request){
-            return Limit::perMinute(5)->by($request->ip());
+            return Limit::perMinute(5)->by('register:' . $request->ip());
         });
 
         RateLimiter::for('verification', function(Request $request){
             return Limit::perMinute(6)->by((string) ($request->user()?->id ?: $request->ip()));
+        });
+
+        // Forgot-password and OTP password reset: stops OTP guessing and email flooding.
+        RateLimiter::for('password-reset', function (Request $request) {
+            return Limit::perMinute(5)->by('password-reset:' . $request->ip());
+        });
+
+        // AI generation: protects the Gemini API quota from one user sending many requests.
+        RateLimiter::for('generation', function (Request $request) {
+            $key = 'generation:' . ($request->user()?->id ?: $request->ip());
+
+            return [
+                Limit::perMinute(5)->by($key)->response(fn () => response()->json([
+                    'message' => 'You are generating sessions too quickly. Please wait a minute and try again.',
+                ], 429)),
+                Limit::perHour(30)->by($key . ':hour')->response(fn () => response()->json([
+                    'message' => 'You have reached the hourly generation limit. Please try again later.',
+                ], 429)),
+            ];
         });
     }
 }
