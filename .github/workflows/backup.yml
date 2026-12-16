@@ -1,0 +1,100 @@
+# Chapter 4.2 - Weekly Full / daily Differential encrypted database backups.
+# Render's free plan has no cron jobs or database backups, so GitHub Actions runs them.
+#
+# Each backup is stored in two places outside Render:
+#   1. the private Backblaze B2 bucket below
+#   2. an encrypted GitHub Actions artifact, kept for 60 days
+#
+# Required repository secrets:
+#   DATABASE_URL           - External Database URL of the Render PostgreSQL database
+#   BACKUP_ENCRYPTION_KEY  - 32 random bytes, base64 (Layer 2 key)
+#   BACKUP_S3_KEY          - Backblaze B2 application keyID
+#   BACKUP_S3_SECRET       - Backblaze B2 applicationKey
+# Optional:
+#   BACKUP_ENCRYPTION_KEY_PREVIOUS - the key before the last rotation (Chapter 4.6)
+name: Database Backup
+
+on:
+  schedule:
+    - cron: '0 18 * * *'   # 18:00 UTC = 02:00 AM Philippine time (Full on Sunday, Differential otherwise)
+  workflow_dispatch:
+    inputs:
+      type:
+        description: 'Backup type'
+        type: choice
+        options: [auto, full, diff]
+        default: auto
+
+# Shares a group with the daily maintenance cleanup so the two never run at the same time.
+concurrency:
+  group: maintenance
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  backup:
+    name: Create, verify and store encrypted backup
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: learngen
+
+    env:
+      APP_ENV: production
+      APP_DEBUG: 'false'
+      LOG_CHANNEL: stderr
+      DB_CONNECTION: pgsql
+      DB_URL: ${{ secrets.DATABASE_URL }}
+      DB_SSLMODE: require
+      BACKUP_ENCRYPTION_KEY: ${{ secrets.BACKUP_ENCRYPTION_KEY }}
+      BACKUP_ENCRYPTION_KEY_PREVIOUS: ${{ secrets.BACKUP_ENCRYPTION_KEY_PREVIOUS }}
+      BACKUP_DISK: backups
+      BACKUP_S3_KEY: ${{ secrets.BACKUP_S3_KEY }}
+      BACKUP_S3_SECRET: ${{ secrets.BACKUP_S3_SECRET }}
+      # Not secret: knowing where the bucket is does not give access to it.
+      BACKUP_S3_BUCKET: learngen-backups-
+      BACKUP_S3_ENDPOINT: https://s3.us-east-005.backblazeb2.com
+      BACKUP_S3_REGION: us-east-005
+      BACKUP_TYPE: ${{ inputs.type || 'auto' }}
+
+    steps:
+      - name: Check that the required secrets are set
+        run: |
+          missing=0
+          for name in DB_URL BACKUP_ENCRYPTION_KEY BACKUP_S3_KEY BACKUP_S3_SECRET; do
+            if [ -z "${!name}" ]; then
+              echo "::error::The secret for $name is missing. Add it under Settings > Secrets and variables > Actions."
+              missing=1
+            fi
+          done
+          exit $missing
+
+      - uses: actions/checkout@v4
+
+      - name: Set up PHP 8.3
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          extensions: pdo_pgsql, pgsql, mbstring
+          coverage: none
+
+      - name: Install PHP dependencies
+        run: composer install --no-dev --no-interaction --prefer-dist --no-progress
+
+      - name: Create backup, verify it, and upload it to the private bucket
+        run: php artisan backup:run --type="$BACKUP_TYPE" --copy-to="$RUNNER_TEMP/backup"
+
+      - name: Keep an encrypted copy as a GitHub Actions artifact (60 days)
+        uses: actions/upload-artifact@v4
+        with:
+          name: lgbk-backup-${{ github.run_id }}
+          path: ${{ runner.temp }}/backup/*.lgbk
+          retention-days: 60
+          compression-level: 0        # already compressed and encrypted
+          if-no-files-found: error
+
+      - name: Remove backups past the retention period
+        run: php artisan backup:prune

@@ -60,6 +60,21 @@ return [
             'report' => false,
         ],
 
+        // Private Backblaze B2 bucket for encrypted backups (Chapter 4.2). S3-compatible API,
+        // reached only with the application key; no public URLs are ever generated.
+        'backups' => [
+            'driver' => 's3',
+            'key' => env('BACKUP_S3_KEY'),
+            'secret' => env('BACKUP_S3_SECRET'),
+            'region' => env('BACKUP_S3_REGION'),
+            'bucket' => env('BACKUP_S3_BUCKET'),
+            'endpoint' => env('BACKUP_S3_ENDPOINT'),
+            'use_path_style_endpoint' => true,
+            'visibility' => 'private',
+            'throw' => true,
+            'report' => false,
+        ],
+
     ],
 
     /*
