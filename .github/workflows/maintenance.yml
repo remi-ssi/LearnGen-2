@@ -42,6 +42,7 @@ jobs:
 
     steps:
       - name: Check that the DATABASE_URL secret is set
+        working-directory: .   # runs before checkout, when learngen/ does not exist yet
         run: |
           if [ -z "$DB_URL" ]; then
             echo "::error::The DATABASE_URL secret is missing. Add Render's External Database URL under Settings > Secrets and variables > Actions."
