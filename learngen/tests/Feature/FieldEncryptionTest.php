@@ -159,6 +159,7 @@ class FieldEncryptionTest extends TestCase
 
     public function test_encrypted_and_older_plaintext_sessions_both_open_and_progress_is_saved_encrypted(): void
     {
+        $this->withoutVite(); // CI runs the backend tests without building the frontend assets.
         $user = User::factory()->create();
         $encrypted = $this->leitnerSession($user, $this->cipher()->encryptJson(['title' => 'Encrypted deck', 'cards' => [['id' => 1, 'box' => 1]]]));
         $plaintext = $this->leitnerSession($user, json_encode(['title' => 'Old plaintext deck', 'cards' => []]));
