@@ -21,4 +21,6 @@ fi
 
 php artisan migrate --force
 
-exec apache2-foreground
+chown -R www-data:www-data storage bootstrap/cache
+
+exec /usr/bin/supervisord -n -c /etc/supervisor/supervisord.conf

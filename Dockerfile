@@ -27,6 +27,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     libpng-dev \
     libonig-dev \
     poppler-utils \
+    supervisor \
     && docker-php-ext-install pdo_pgsql pgsql zip xml mbstring gd bcmath pcntl \
     && a2enmod rewrite \
     && rm -rf /var/lib/apt/lists/*
@@ -48,8 +49,9 @@ COPY --from=assets /app/public/build ./public/build
 RUN composer install --no-dev --optimize-autoloader --no-interaction \
     && chown -R www-data:www-data storage bootstrap/cache
 
+COPY learngen/supervisord.conf /etc/supervisor/conf.d/learngen.conf
 COPY learngen/docker-entrypoint.sh /usr/local/bin/docker-entrypoint.sh
-RUN sed -i 's/\r$//' /usr/local/bin/docker-entrypoint.sh \
+RUN sed -i 's/\r$//' /etc/supervisor/conf.d/learngen.conf /usr/local/bin/docker-entrypoint.sh \
     && chmod +x /usr/local/bin/docker-entrypoint.sh
 
 EXPOSE 10000
