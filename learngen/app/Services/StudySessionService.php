@@ -7,8 +7,6 @@ use App\Services\Security\FieldCipher;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
-use Illuminate\Support\Facades\Storage;
-use Illuminate\Support\Str;
 
 
 class StudySessionService 
@@ -26,15 +24,15 @@ class StudySessionService
 
     public function generate(array $validated, UploadedFile $file, int $userId)
 {
-    $storedPath = null;
-
     \Log::info('Session generation started', [
         'technique' => $validated['technique'] ?? 'unknown',
         'userId'    => $userId,
     ]);
 
     try {
-        $storedPath = $this->storeMaterialFile($file, $userId);
+        // The uploaded file itself is not kept: only its extracted text is stored, encrypted
+        // (Chapter 4.9). The queued job deletes its temporary copy when it finishes.
+        $fileType = strtolower($file->getClientOriginalExtension());
         $extractedText = $this->extractor->extract($file);
 
         $result = $this->geminiService->generateStudySession([
@@ -54,7 +52,7 @@ class StudySessionService
 
         // Log what Gemini returned so we can diagnose empty phases
         \Log::info('Gemini raw response', [
-            'full_text' => $result['text'] ?? '',
+            'length' => strlen($result['text'] ?? ''), // content not logged: it is student study material
         ]);
         \Log::info('Normalized sessionData keys', [
             'keys'         => array_keys($sessionData),
@@ -80,13 +78,13 @@ class StudySessionService
             }
         }
 
-        return DB::transaction(function () use ($userId, $validated, $storedPath, $extractedText, $sessionData, $result) {
+        return DB::transaction(function () use ($userId, $validated, $fileType, $extractedText, $sessionData, $result) {
             
             $materialId = DB::table('materials')->insertGetId([
                 'user_id'     => $userId,
                 'title'       => $validated['title'],
-                'file_type'   => strtolower((string) pathinfo($storedPath, PATHINFO_EXTENSION)),
-                'file_path'   => $storedPath,
+                'file_type'   => $fileType,
+                'file_path'   => null,
                 'uploaded_at' => now(),
             ], 'material_id');
 
@@ -134,10 +132,6 @@ class StudySessionService
         });
 
     } catch (\Throwable $e) {
-        if ($storedPath) {
-            Storage::disk('local')->delete($storedPath);
-        }
-
         \Log::error('Session Generation Failed', [
             'error' => $e->getMessage(),
             'trace' => $e->getTraceAsString()
@@ -172,7 +166,7 @@ class StudySessionService
 
             // Log what Gemini returned so we can diagnose empty phases
             \Log::info('Gemini raw response', [
-                'full_text' => $result['text'] ?? '',
+                'length' => strlen($result['text'] ?? ''), // content not logged: it is student study material
             ]);
             \Log::info('Normalized sessionData keys', [
                 'keys'         => array_keys($sessionData),
@@ -261,14 +255,6 @@ class StudySessionService
         }
     }
 
-    protected function storeMaterialFile(UploadedFile $file, int $userId): string
-    {
-        $extension = strtolower($file->getClientOriginalExtension());
-        $fileName = Str::uuid() . '.' . $extension;
-        $directory = "materials/{$userId}";
-
-        return $file->storeAs($directory, $fileName, 'local');
-    }
 
     protected function createLeitnerTasks(int $sessionId, int $materialId, $sessionData): void
 {
